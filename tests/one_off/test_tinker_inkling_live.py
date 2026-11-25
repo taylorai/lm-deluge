@@ -15,7 +15,7 @@ from PIL import Image as PILImage
 from lm_deluge import Conversation, LLMClient, Message, Tool
 from lm_deluge.prompt import Thinking
 
-DEFAULT_MODELS = ["inkling-2-mini", "inkling-2-small"]
+DEFAULT_MODELS = ["inkling-2-mini", "inkling-2-mini-free", "inkling-2-small"]
 
 
 def _red_png() -> bytes:
@@ -34,7 +34,10 @@ async def test_basic_with_reasoning(model_id: str) -> None:
     assert response.content and any(
         isinstance(p, Thinking) for p in response.content.parts
     )
-    assert response.cost and response.cost > 0, response.cost
+    if model_id.endswith("-free"):
+        assert response.cost == 0, response.cost
+    else:
+        assert response.cost and response.cost > 0, response.cost
     print(f"  basic: {response.completion!r} (cost ${response.cost:.6f})")
 
 

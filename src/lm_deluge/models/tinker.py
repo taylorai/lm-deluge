@@ -25,6 +25,26 @@ TINKER_MODELS = {
         "cached_input_cost": 0.015,
         "output_cost": 0.50,
     },
+    # Free tier: 64K context, rate-limited (Tinker does not return rate-limit
+    # headers). Prepaid accounts need a positive balance to use it.
+    "inkling-2-mini-free": {
+        "id": "inkling-2-mini-free",
+        "name": "thinkingmachines/Inkling-2-Mini:peft:65536:free",
+        "api_base": TINKER_API_BASE,
+        "api_key_env_var": TINKER_API_KEY_ENV_VAR,
+        "api_spec": "openai",
+        "supports_json": False,
+        "supports_images": True,
+        "supports_logprobs": True,
+        "reasoning_model": True,
+        "supports_reasoning_none": True,
+        "supports_minimal_reasoning": True,
+        "supports_xhigh": True,
+        "supports_float_reasoning_effort": True,
+        "input_cost": 0.0,
+        "cached_input_cost": 0.0,
+        "output_cost": 0.0,
+    },
     "inkling-2-small": {
         "id": "inkling-2-small",
         "name": "thinkingmachines/Inkling-2-Small",

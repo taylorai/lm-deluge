@@ -70,6 +70,13 @@ def test_tinker_base_models_registered() -> None:
         0.50,
     )
 
+    free = APIModel.from_registry("inkling-2-mini-free")
+    assert free.name == "thinkingmachines/Inkling-2-Mini:peft:65536:free"
+    assert free.provider == "tinker"
+    assert free.api_base == TINKER_API_BASE
+    assert free.supports_float_reasoning_effort
+    assert (free.input_cost, free.cached_input_cost, free.output_cost) == (0, 0, 0)
+
 
 async def test_content_parts_sent_as_list() -> None:
     # Tinker base models and checkpoints both accept content-part lists

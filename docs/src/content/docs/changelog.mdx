@@ -5,6 +5,10 @@ description: Highlights from recent lm-deluge releases.
 
 LM Deluge iterates quickly. This page calls out the highlights from the most recent releases. For a blow-by-blow history you can always inspect `git log`, but the sections below should help you catch up quickly starting with v0.0.62.
 
+## 0.0.179 · 2026-11-25
+
+- **Inkling 2 Mini free tier via Tinker**: Added `inkling-2-mini-free` (`thinkingmachines/Inkling-2-Mini:peft:65536:free`), with the same capabilities as `inkling-2-mini` and $0 cost. Tinker limits the free tier to 64K context and rate-limits it, but sends no rate-limit headers, so lower `max_requests_per_minute` / `max_tokens_per_minute` if you get throttled. Prepaid accounts need a positive balance to use it. A live run passed for reasoning, images and a tool loop (`tests/one_off/test_tinker_inkling_live.py`).
+
 ## 0.0.178 · 2026-11-20
 
 - **New Azure AI Foundry models**: Added `gpt-6.2-sol-azure`, `gpt-6.2-astra-azure` and `gpt-6.1-terra-azure` (priced the same as OpenAI direct), plus `kimi-k3.1-pro-azure` ($2.30 / $0.23 cached / $11.50 per million tokens), `deepseek-v4.1-flash-1017-azure` ($0.30 / $0.007 / $1.20) and `mistral-large-4-azure` (deployment `mistral-large-4-latest`; $0.70 / $0.07 / $2.10), at Azure's global prices. All pass the live check in `tests/one_off/test_azure_foundry_models.py`.
