@@ -22,6 +22,7 @@ WARNINGS: dict[str, str] = {
     "WARN_CLAUDE_47_SAMPLING_DROPPED": "temperature/top_p are not supported on Claude 4.7+. Dropping from request for {model_name}.",
     "WARN_TASK_BUDGET_UNSUPPORTED": "task_budget is only supported on Claude Opus 4.7+, Fable 5+, and Sonnet 5.5, ignoring for {model_name}.",
     "WARN_MESSAGE_THREADS_UNSUPPORTED": "Message threads are only supported on the first-party Anthropic API for supported Claude models; sending full conversations for {model_name}.",
+    "WARN_SAIL_SHORT_TIMEOUT": "Sail's {tier} tier can queue the first turn of a run for up to {queue}, but request_timeout is {timeout}s. Attempts may time out and retry while the request is still queued (lm-deluge resumes it rather than resubmitting, but uses up retries). Consider request_timeout={suggested}.",
     "WARN_ANTHROPIC_THINKING_BLOCKS_DROPPED": "Anthropic dropped {count} thinking block(s) because their bound conversation prefix no longer matched. Inspect response.input_transformations for details.",
 }
 

@@ -5,6 +5,10 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 ReasoningEffort: TypeAlias = Literal[
     "none", "minimal", "low", "medium", "high", "xhigh", "max"
 ]
+# OpenAI: auto/default/flex/fast/priority. Sail: asap/balanced/flex.
+ServiceTier: TypeAlias = Literal[
+    "auto", "default", "flex", "fast", "priority", "asap", "balanced"
+]
 ReasoningSupport: TypeAlias = Literal[
     "none", "minimal", "low", "medium", "high", "xhigh", "max", "numeric"
 ]

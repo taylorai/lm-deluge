@@ -1,3 +1,4 @@
+import hashlib
 import json
 import traceback as tb
 from collections.abc import Sequence
@@ -66,6 +67,50 @@ def _normalize_openai_verbosity(
     return mapped
 
 
+def _add_idempotency_key(
+    model: APIModel, context: RequestContext, headers: dict, request_json: dict
+) -> None:
+    """Sail dedupes on Idempotency-Key: a retry with the same key and body gets
+    the original request's result (or a 409 while it is still running) instead
+    of starting a second, separately billed generation. The key covers the body
+    so fallback models and new agent rounds get their own keys."""
+    if model.provider != "sail":
+        return
+    body = json.dumps(request_json, sort_keys=True, default=str).encode()
+    digest = hashlib.sha256(body).hexdigest()[:32]
+    headers["Idempotency-Key"] = f"lmd-{context.retry_nonce}-{digest}"
+
+
+OPENAI_SERVICE_TIERS = ("auto", "default", "flex", "fast", "priority")
+
+
+def _apply_service_tier(
+    model: APIModel, context: RequestContext, request_json: dict
+) -> None:
+    if not context.service_tier:
+        return
+    # Models that declare their tiers (e.g. Sail's asap/balanced/flex) are
+    # validated against that list; context.validate_request_config() already
+    # rejected unsupported values.
+    if model.service_tiers:
+        request_json["service_tier"] = context.service_tier
+        return
+    assert context.service_tier in OPENAI_SERVICE_TIERS, (
+        f"Invalid service tier: {context.service_tier}"
+    )
+    # flex is only supported for o3, o4-mini, gpt-5 and gpt-6 models
+    if context.service_tier == "flex" and not any(
+        x in model.id for x in ["o3", "o4-mini", "gpt-5", "gpt-6"]
+    ):
+        print(
+            "WARNING: service_tier='flex' only supported for o3, o4-mini, "
+            f"gpt-5, and gpt-6. Using 'auto' instead for model {model.id}."
+        )
+        request_json["service_tier"] = "auto"
+    else:
+        request_json["service_tier"] = context.service_tier
+
+
 async def _build_oa_chat_request(
     model: APIModel,
     context: RequestContext,
@@ -85,30 +130,7 @@ async def _build_oa_chat_request(
             del request_json["temperature"]
         if sampling_params.top_p == 1.0:
             del request_json["top_p"]
-    if context.service_tier:
-        assert context.service_tier in [
-            "auto",
-            "default",
-            "flex",
-            "fast",
-            "priority",
-        ], f"Invalid service tier: {context.service_tier}"
-        # flex is only supported for o3, o4-mini, gpt-5 models
-        if context.service_tier == "flex":
-            model_supports_flex = any(
-                x in model.id for x in ["o3", "o4-mini", "gpt-5", "gpt-6"]
-            )
-            if not model_supports_flex:
-                print(
-                    "WARNING: service_tier='flex' only supported for o3, o4-mini, "
-                    f"gpt-5, and gpt-6. "
-                    f"Using 'auto' instead for model {model.id}."
-                )
-                request_json["service_tier"] = "auto"
-            else:
-                request_json["service_tier"] = context.service_tier
-        else:
-            request_json["service_tier"] = context.service_tier
+    _apply_service_tier(model, context, request_json)
     # set max_tokens or max_completion_tokens dep. on provider
     # Some providers (Cohere, Mistral) use max_tokens instead of max_completion_tokens
     if "cohere" in model.api_base or "mistral" in model.name.lower():
@@ -245,6 +267,9 @@ class OpenAIRequest(APIRequestBase):
         if _streams_text(self.model, self.context):
             self.request_json["stream"] = True
             self.request_json["stream_options"] = {"include_usage": True}
+        _add_idempotency_key(
+            self.model, self.context, self.request_header, self.request_json
+        )
 
     async def handle_response(self, http_response: ClientResponse) -> APIResponse:
         if (
@@ -396,30 +421,7 @@ async def _build_oa_responses_request(
             del request_json["temperature"]
         if sampling_params.top_p == 1.0:
             del request_json["top_p"]
-    if context.service_tier:
-        assert context.service_tier in [
-            "auto",
-            "default",
-            "flex",
-            "fast",
-            "priority",
-        ], f"Invalid service tier: {context.service_tier}"
-        # flex is only supported for o3, o4-mini, gpt-5 models
-        if context.service_tier == "flex":
-            model_supports_flex = any(
-                x in model.id for x in ["o3", "o4-mini", "gpt-5", "gpt-6"]
-            )
-            if not model_supports_flex:
-                print(
-                    "WARNING: service_tier='flex' only supported for o3, o4-mini, "
-                    f"gpt-5, and gpt-6. "
-                    f"Model {model.id} doesn't support flex. Using 'auto' instead."
-                )
-                request_json["service_tier"] = "auto"
-            else:
-                request_json["service_tier"] = context.service_tier
-        else:
-            request_json["service_tier"] = context.service_tier
+    _apply_service_tier(model, context, request_json)
     if sampling_params.max_new_tokens:
         request_json["max_output_tokens"] = sampling_params.max_new_tokens
 
@@ -713,6 +715,9 @@ class OpenAIResponsesRequest(APIRequestBase):
         self.request_json = await _build_oa_responses_request(self.model, self.context)
         if _streams_text(self.model, self.context):
             self.request_json["stream"] = True
+        _add_idempotency_key(
+            self.model, self.context, self.request_header, self.request_json
+        )
 
     async def handle_response(self, http_response: ClientResponse) -> APIResponse:
         if (
@@ -756,6 +761,14 @@ class OpenAIResponsesRequest(APIRequestBase):
                         "reason", "unknown"
                     )
                     error_message = f"Response incomplete: {incomplete_reason}"
+                elif data.get("status") in {"failed", "cancelled"}:
+                    is_error = True
+                    error = data.get("error") or {}
+                    error_message = f"Response {data['status']}: " + (
+                        error.get("message") or json.dumps(error)
+                        if isinstance(error, dict)
+                        else str(error)
+                    )
 
                 if not is_error:
                     try:

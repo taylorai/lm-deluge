@@ -33,6 +33,7 @@ from .nvidia import NVIDIA_MODELS
 from .openai import OPENAI_MODELS
 from .openrouter import OPENROUTER_MODELS
 from .perceptron import PERCEPTRON_MODELS
+from .sail import SAIL_MODELS
 from .tinker import TINKER_MODELS
 from .together import TOGETHER_MODELS
 from .zai import ZAI_MODELS
@@ -60,10 +61,16 @@ class APIModel:
     omit_default_sampling_params: bool = False
     stateless_responses: bool = False
     requires_stateless_responses: bool = False
+    # Service tiers accepted for this model (empty = not validated). Tiers
+    # priced differently from the base costs override them here, keyed by
+    # tier, e.g. {"flex": {"input_cost": ..., "output_cost": ...}}.
+    service_tiers: tuple[str, ...] = ()
+    service_tier_costs: dict[str, dict[str, float]] = field(default_factory=dict)
     regions: list[str] | dict[str, int] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.reasoning_efforts = tuple(self.reasoning_efforts)
+        self.service_tiers = tuple(self.service_tiers)
 
     @property
     def reasoning_model(self) -> bool:
@@ -206,6 +213,8 @@ def register_model(
     omit_default_sampling_params: bool = False,
     stateless_responses: bool = False,
     requires_stateless_responses: bool = False,
+    service_tiers: tuple[str, ...] | list[str] = (),
+    service_tier_costs: dict[str, dict[str, float]] | None = None,
     regions: list[str] | dict[str, int] = field(default_factory=list),
     aliases: list[str] | None = None,
     api_key_env_var_fallbacks: list[str] | None = None,
@@ -252,6 +261,8 @@ def register_model(
         omit_default_sampling_params=omit_default_sampling_params,
         stateless_responses=stateless_responses,
         requires_stateless_responses=requires_stateless_responses,
+        service_tiers=tuple(service_tiers),
+        service_tier_costs=dict(service_tier_costs or {}),
         regions=regions,
         # tokens_per_minute=tokens_per_minute,
         # requests_per_minute=requests_per_minute,
@@ -299,6 +310,7 @@ _PROVIDER_MODELS = [
     (OPENAI_MODELS, "openai"),
     (OPENROUTER_MODELS, "openrouter"),
     (PERCEPTRON_MODELS, "perceptron"),
+    (SAIL_MODELS, "sail"),
     (TINKER_MODELS, "tinker"),
     (TOGETHER_MODELS, "together"),
     (GROQ_MODELS, "groq"),

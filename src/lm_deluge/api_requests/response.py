@@ -100,10 +100,26 @@ class APIResponse:
         api_model = APIModel.from_registry(self.model_internal)
         self.model_external = api_model.name
         self.cost = None
+        # Price at the tier the provider reports serving (OpenAI and Sail echo
+        # service_tier); tiers without an override use the base registry costs.
+        served_tier = (
+            self.raw_response.get("service_tier")
+            if isinstance(self.raw_response, dict)
+            else None
+        )
+        tier_costs = api_model.service_tier_costs.get(served_tier or "", {})
+        input_cost = tier_costs.get("input_cost", api_model.input_cost)
+        cached_input_cost = tier_costs.get(
+            "cached_input_cost", api_model.cached_input_cost
+        )
+        output_cost = tier_costs.get("output_cost", api_model.output_cost)
+        cache_write_cost = tier_costs.get(
+            "cache_write_cost", api_model.cache_write_cost
+        )
         if (
             self.usage is not None
-            and api_model.input_cost is not None
-            and api_model.output_cost is not None
+            and input_cost is not None
+            and output_cost is not None
         ):
             # Calculate input cost, accounting for cached vs non-cached tokens
             # Different providers report tokens differently:
@@ -128,19 +144,19 @@ class APIResponse:
                 )
 
             self.cost = (
-                non_cached_input_tokens * api_model.input_cost / 1e6
-                + self.usage.output_tokens * api_model.output_cost / 1e6
+                non_cached_input_tokens * input_cost / 1e6
+                + self.usage.output_tokens * output_cost / 1e6
             )
 
             # Add cost for cache read tokens (at reduced rate)
-            if cache_read_tokens > 0 and api_model.cached_input_cost is not None:
-                self.cost += cache_read_tokens * api_model.cached_input_cost / 1e6
+            if cache_read_tokens > 0 and cached_input_cost is not None:
+                self.cost += cache_read_tokens * cached_input_cost / 1e6
 
             # Registry defaults of zero/None mean no separate write rate. For
             # inclusive usage, those tokens still incur the ordinary input cost.
-            write_cost = api_model.cache_write_cost
+            write_cost = cache_write_cost
             if inclusive_input and not write_cost:
-                write_cost = api_model.input_cost
+                write_cost = input_cost
             if cache_write_tokens > 0 and write_cost is not None:
                 one_hour_tokens = (
                     min(cache_write_tokens, self.usage.cache_write_1h_tokens)
@@ -149,7 +165,7 @@ class APIResponse:
                 )
                 self.cost += (
                     (cache_write_tokens - one_hour_tokens) * write_cost
-                    + one_hour_tokens * api_model.input_cost * 2
+                    + one_hour_tokens * input_cost * 2
                 ) / 1e6
         elif self.content is not None and self.completion is not None:
             pass

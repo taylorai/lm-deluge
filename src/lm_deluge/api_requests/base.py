@@ -13,6 +13,7 @@ from aiohttp import ClientResponse
 
 from ..api_requests.context import RequestContext
 from ..errors import raise_if_modal_exception
+from ..models import APIModel
 from ..models.openai import OPENAI_MODELS
 from ..tracker import MAX_COOLDOWN_SECONDS
 from .response import APIResponse
@@ -174,6 +175,24 @@ class APIRequestBase(ABC):
         if self.context.status_tracker:
             self.context.status_tracker.task_succeeded(self.context.task_id)
 
+    def _idempotent_retry_wait(
+        self, http_response: ClientResponse, deadline: float
+    ) -> float | None:
+        """Seconds to wait before resending a 409'd idempotent request, or None.
+
+        Sail answers a repeated Idempotency-Key with 409 + Retry-After while the
+        original request is still running. Waiting and resending the same key
+        picks up that result instead of starting new work.
+        """
+        if http_response.status != 409 or not (self.request_header or {}).get(
+            "Idempotency-Key"
+        ):
+            return None
+        wait = parse_retry_after(http_response) or 5.0
+        if time.monotonic() + wait >= deadline:
+            return None
+        return wait
+
     async def _execute_once_background_mode(self) -> APIResponse:
         """
         ONLY for OpenAI responses API. Implement the
@@ -183,14 +202,22 @@ class APIRequestBase(ABC):
         poll_interval = 5.0
         attempt_start = time.monotonic()
         deadline = attempt_start + self.context.request_timeout
-        response_id: str | None = None
-        last_status: str | None = None
+        # With an idempotency key (Sail), a timed-out attempt leaves the
+        # response running and the next attempt resumes polling its ID. Sail
+        # does not implement cancel, so cancelling is skipped too.
+        idempotency_key = (self.request_header or {}).get("Idempotency-Key")
+        response_id: str | None = (
+            self.context.background_response_ids.get(idempotency_key)
+            if idempotency_key
+            else None
+        )
+        last_status: str | None = "queued" if response_id else None
 
         async with _get_session(self.context) as session:
 
             async def cancel_response(reason: str) -> None:
                 nonlocal response_id
-                if not response_id:
+                if not response_id or idempotency_key:
                     return
                 cancel_url = f"{self.url}/{response_id}/cancel"
                 try:
@@ -338,26 +365,36 @@ class APIRequestBase(ABC):
                             content=None,
                             usage=None,
                         )
-                async with session.post(
-                    url=self.url,
-                    headers=self.request_header,
-                    json=self.request_json,
-                    allow_redirects=False,
-                ) as http_response:
-                    if 300 <= http_response.status < 400:
-                        raise RuntimeError("unexpected redirect from provider")
-                    # Log error response body for debugging 400 errors
-                    if http_response.status >= 400:
-                        error_text = await http_response.text()
-                        print(
-                            f"\n{'=' * 60}\nHTTP {http_response.status} ERROR\n{'=' * 60}"
-                        )
-                        print(f"Response body:\n{error_text}\n{'=' * 60}\n")
-                    # make sure we created the Response object
-                    http_response.raise_for_status()
-                    data = await http_response.json()
-                    response_id = data["id"]
-                    last_status = data["status"]
+                while response_id is None:
+                    async with session.post(
+                        url=self.url,
+                        headers=self.request_header,
+                        json=self.request_json,
+                        allow_redirects=False,
+                    ) as http_response:
+                        if 300 <= http_response.status < 400:
+                            raise RuntimeError("unexpected redirect from provider")
+                        wait = self._idempotent_retry_wait(http_response, deadline)
+                        if wait is None:
+                            # Log error response body for debugging 400 errors
+                            if http_response.status >= 400:
+                                error_text = await http_response.text()
+                                print(
+                                    f"\n{'=' * 60}\nHTTP {http_response.status} ERROR\n{'=' * 60}"
+                                )
+                                print(f"Response body:\n{error_text}\n{'=' * 60}\n")
+                            # make sure we created the Response object
+                            http_response.raise_for_status()
+                            data = await http_response.json()
+                            new_response_id: str = data["id"]
+                            response_id = new_response_id
+                            last_status = data["status"]
+                            if idempotency_key:
+                                self.context.background_response_ids[
+                                    idempotency_key
+                                ] = new_response_id
+                    if wait is not None:
+                        await asyncio.sleep(wait)
 
                 while True:
                     now = time.monotonic()
@@ -372,7 +409,13 @@ class APIRequestBase(ABC):
                             sampling_params=self.context.sampling_params,
                             status_code=None,
                             is_error=True,
-                            error_message="Request timed out (terminated by client).",
+                            error_message=(
+                                f"Background response {response_id} still "
+                                f"{last_status} after {elapsed:.0f}s; a retry "
+                                "resumes polling it"
+                                if idempotency_key
+                                else "Request timed out (terminated by client)."
+                            ),
                             error_kind="timeout",
                             content=None,
                             usage=None,
@@ -421,6 +464,10 @@ class APIRequestBase(ABC):
             except Exception as e:
                 if response_id:
                     await cancel_response(f"errored: {type(e).__name__}")
+                if idempotency_key:
+                    # e.g. a 404 for an expired result. Re-creating with the
+                    # same key returns the existing response, never new work.
+                    self.context.background_response_ids.pop(idempotency_key, None)
                 raise_if_modal_exception(e)
                 tb = traceback.format_exc()
                 print(tb)
@@ -462,7 +509,10 @@ class APIRequestBase(ABC):
         if (
             self.context.background
             and self.context.use_responses_api
-            and self.context.model_name in OPENAI_MODELS
+            and (
+                self.context.model_name in OPENAI_MODELS
+                or APIModel.from_registry(self.context.model_name).provider == "sail"
+            )
         ):
             return await self._execute_once_background_mode()
 
@@ -481,18 +531,26 @@ class APIRequestBase(ABC):
                 )
                 else aiohttp.ClientTimeout(total=self.context.request_timeout)
             )
+            deadline = time.monotonic() + self.context.request_timeout
             async with _get_session(self.context, timeout=timeout) as session:
                 assert self.url is not None, "URL is not set"
-                async with session.post(
-                    url=self.url,
-                    headers=self.request_header,
-                    json=self.request_json,
-                    timeout=timeout,
-                    allow_redirects=False,
-                ) as http_response:
-                    if 300 <= http_response.status < 400:
-                        raise RuntimeError("unexpected redirect from provider")
-                    response: APIResponse = await self.handle_response(http_response)
+                while True:
+                    async with session.post(
+                        url=self.url,
+                        headers=self.request_header,
+                        json=self.request_json,
+                        timeout=timeout,
+                        allow_redirects=False,
+                    ) as http_response:
+                        if 300 <= http_response.status < 400:
+                            raise RuntimeError("unexpected redirect from provider")
+                        wait = self._idempotent_retry_wait(http_response, deadline)
+                        if wait is None:
+                            response: APIResponse = await self.handle_response(
+                                http_response
+                            )
+                            break
+                    await asyncio.sleep(wait)
             return response
 
         except asyncio.TimeoutError:

@@ -70,6 +70,7 @@ pass `reasoning_efforts` directly.
 | `lm_deluge.models.fireworks` | Fireworks-hosted models | `FIREWORKS_API_KEY` |
 | `lm_deluge.models.together` | Together.ai models | `TOGETHER_API_KEY` |
 | `lm_deluge.models.tinker` | Thinking Machines Inkling models via Tinker (`inkling-2-mini`, `inkling-2-mini-free`, `inkling-2-small`, `inkling-small`, `inkling`); `tinker://` checkpoint paths are registered automatically | `TINKER_API_KEY` |
+| `lm_deluge.models.sail` | Sail Research open-weight models (`kimi-k3.1-pro-sail`, `glm-5.3-sail`, `glm-5.3-flash-sail`, `deepseek-v4.1-flash-1017-sail`, `deepseek-v4-flash-0731-sail`, `gemma-4-31b-sail`, `gemma-4-31b-nvfp4-sail`, `gemma-4-12b-sail`, `qwen3.6-35b-a3b-sail`) | `SAIL_API_KEY` |
 | `lm_deluge.models.cerebras` | Cerebras inference | `CEREBRAS_API_KEY` |
 | `lm_deluge.models.nvidia` | NVIDIA hosted NIM catalog | `NVIDIA_API_KEY` |
 | `lm_deluge.models.kimi` | Moonshot/Kimi | `KIMI_API_KEY` |
@@ -87,6 +88,22 @@ with encrypted reasoning replay. `False` selects stored Responses history, while
 default `None` uses the model's preferred mode. Muse Spark only supports stateless
 mode and rejects `stateless_responses=False`.
 
+### Sail service tiers
+
+Sail models accept `service_tier="asap"` (the default), `"balanced"`, or `"flex"`
+on any request method, e.g. `process_prompts_async(..., service_tier="balanced")`.
+Flex requires `LLMClient(..., use_responses_api=True, background=True)`, and asap
+cannot run in the background. `qwen3.6-35b-a3b-sail` is flex-only.
+
+Retries never start duplicate work on Sail. Each request carries an
+`Idempotency-Key` that stays the same across retries, so Sail returns the
+original result (waiting out any `409 Retry-After` while it is still running). A
+background attempt that hits `request_timeout` leaves the response running, and
+the next attempt resumes polling it. Each timeout still uses up a retry, though,
+and the first turn of a run can queue for up to 5 minutes on balanced and 1 hour
+on flex, so lm-deluge warns when `request_timeout` is shorter than that (set it
+to e.g. `300` or `3600`).
+
 ## Discovering Models at Runtime
 
 ```python
@@ -103,6 +120,6 @@ Use this approach to build CLI selectors, validate configuration files, or dynam
 
 ## Cost Metadata
 
-Each `APIModel` includes `input_cost`, `cached_input_cost`, `cache_write_cost`, and `output_cost` (all per million tokens). `APIResponse.cost` is calculated automatically when the provider returns token usage data.
+Each `APIModel` includes `input_cost`, `cached_input_cost`, `cache_write_cost`, and `output_cost` (all per million tokens). `APIResponse.cost` is calculated automatically when the provider returns token usage data. Models with tier-dependent pricing (Sail) also carry `service_tier_costs`, applied from the `service_tier` the provider reports serving.
 
 For the latest provider-specific pricing and rate limits, consult the upstream provider documentation; LM Deluge stores the values that were current when the model definitions were last updated.

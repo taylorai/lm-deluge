@@ -49,7 +49,12 @@ from ..api_requests.base import APIResponse
 from ..api_requests.context import RequestContext, ThinkingPrefixMismatchBehavior
 from ..api_requests.message_threads import MessageThread
 from ..api_requests.streaming import TextDeltaCallback, TextDeltaEvent
-from ..config import ReasoningEffort, ReasoningEffortValue, SamplingParams
+from ..config import (
+    ReasoningEffort,
+    ReasoningEffortValue,
+    SamplingParams,
+    ServiceTier,
+)
 from ..models import APIModel, register_model, registry
 from ..models.tinker import TINKER_API_BASE, TINKER_API_KEY_ENV_VAR
 from ..tracker import StatusTracker
@@ -1127,8 +1132,7 @@ class _LLMClient(BaseModel):
         skills: Sequence[Skill] | None = ...,
         output_schema: type[BaseModel] | dict | None = ...,
         cache: CachePattern | None = ...,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = ...,
+        service_tier: ServiceTier | None = ...,
     ) -> list[str | None]: ...
 
     @overload
@@ -1142,8 +1146,7 @@ class _LLMClient(BaseModel):
         skills: Sequence[Skill] | None = ...,
         output_schema: type[BaseModel] | dict | None = ...,
         cache: CachePattern | None = ...,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = ...,
+        service_tier: ServiceTier | None = ...,
     ) -> list[APIResponse]: ...
 
     async def process_prompts_async(
@@ -1156,8 +1159,7 @@ class _LLMClient(BaseModel):
         skills: Sequence[Skill] | None = None,
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
     ) -> list[APIResponse] | list[str | None] | dict[str, int]:
         """Process multiple prompts asynchronously using the start_nowait/wait_for_all backend.
 
@@ -1515,8 +1517,7 @@ class _LLMClient(BaseModel):
         container_id: str | None = None,
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         http_session: aiohttp.ClientSession | None = None,
         max_rounds: int = 100,
@@ -1580,8 +1581,7 @@ class _LLMClient(BaseModel):
         container_id: str | None = None,
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         max_rounds: int = 100,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
@@ -1608,8 +1608,7 @@ class _LLMClient(BaseModel):
         container_id: str | None = None,
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         http_session: aiohttp.ClientSession | None = None,
         max_rounds: int = 100,
@@ -1739,8 +1738,7 @@ class _LLMClient(BaseModel):
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         verbose: bool = False,
         message_thread: bool | MessageThread = False,
@@ -1804,8 +1802,7 @@ class _LLMClient(BaseModel):
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         verbose: bool = False,
         message_thread: bool | MessageThread = False,
@@ -1883,8 +1880,7 @@ class _LLMClient(BaseModel):
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         verbose: bool = False,
         message_thread: bool | MessageThread = False,
@@ -1961,8 +1957,7 @@ class _LLMClient(BaseModel):
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         prefer_model: str | None = None,
         verbose: bool = False,
         message_thread: bool | MessageThread = False,
@@ -2003,8 +1998,7 @@ class _LLMClient(BaseModel):
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         verbose: bool = False,
     ) -> list[tuple[Conversation, APIResponse]]:
         """Process multiple agent loops concurrently.
@@ -2127,8 +2121,7 @@ class _LLMClient(BaseModel):
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
         cache: CachePattern | None = None,
-        service_tier: Literal["auto", "default", "flex", "fast", "priority"]
-        | None = None,
+        service_tier: ServiceTier | None = None,
         verbose: bool = False,
     ) -> list[tuple[Conversation, APIResponse]]:
         """Synchronous wrapper for :meth:`process_agent_loops_async`."""

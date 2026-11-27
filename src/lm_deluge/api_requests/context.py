@@ -1,3 +1,4 @@
+import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -70,6 +71,13 @@ class RequestContext:
     # Shared HTTP session (owned by the caller, not by this context)
     http_session: aiohttp.ClientSession | None = None
 
+    # Retry state for providers that can resume work (Sail). The nonce seeds
+    # idempotency keys; background response IDs are stored by idempotency key
+    # so a timed-out attempt resumes polling instead of resubmitting. Both are
+    # shared by copy(), so retries of one task see the same values.
+    retry_nonce: str = field(default_factory=lambda: uuid.uuid4().hex)
+    background_response_ids: dict[str, str] = field(default_factory=dict)
+
     # Computed properties
     cache_key: str = field(init=False)
 
@@ -112,6 +120,45 @@ class RequestContext:
             raise ValueError(
                 "background=True is incompatible with stateless Responses requests"
             )
+
+        if (
+            self.service_tier
+            and model.service_tiers
+            and self.service_tier not in model.service_tiers
+        ):
+            raise ValueError(
+                f"Model '{self.model_name}' does not support "
+                f"service_tier='{self.service_tier}'. Supported tiers: "
+                f"{', '.join(model.service_tiers)}."
+            )
+        if model.provider == "sail":
+            # Omitted tiers: core models get asap (balanced when background),
+            # flex-only models get flex.
+            tier = self.service_tier
+            if tier is None and model.service_tiers == ("flex",):
+                tier = "flex"
+            background = self.use_responses_api and self.background
+            if tier == "flex" and not background:
+                raise ValueError(
+                    f"Sail's flex tier ('{self.model_name}') requires "
+                    "use_responses_api=True and background=True."
+                )
+            if tier == "asap" and background:
+                raise ValueError(
+                    "Sail's asap tier does not support background=True; "
+                    "set service_tier='balanced' or 'flex'."
+                )
+            # Background requests without a tier run on balanced or flex.
+            queued_tier = tier or ("balanced" if background else None)
+            first_turn_queue = {"balanced": 300, "flex": 3600}.get(queued_tier or "")
+            if first_turn_queue and self.request_timeout < first_turn_queue:
+                maybe_warn(
+                    "WARN_SAIL_SHORT_TIMEOUT",
+                    tier=queued_tier,
+                    queue="5 minutes" if queued_tier == "balanced" else "1 hour",
+                    timeout=self.request_timeout,
+                    suggested=first_turn_queue,
+                )
 
         # GPT-5.4+ and GPT-6.x Chat Completions accept function tools only with
         # reasoning disabled (verified live on OpenAI, Azure and Bedrock). Match on
@@ -186,6 +233,8 @@ class RequestContext:
             "force_local_mcp": self.force_local_mcp,
             "message_thread": self.message_thread,
             "http_session": self.http_session,
+            "retry_nonce": self.retry_nonce,
+            "background_response_ids": self.background_response_ids,
         }
 
         # Update with any overrides
