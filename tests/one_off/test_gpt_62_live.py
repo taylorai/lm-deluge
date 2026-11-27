@@ -145,7 +145,7 @@ async def main() -> None:
     total = 0
     for model in MODELS:
         efforts: list[ReasoningEffort] = ["low", "medium", "high", "xhigh", "max"]
-        if APIModel.from_registry(model).supports_reasoning_none:
+        if "none" in APIModel.from_registry(model).reasoning_efforts:
             efforts.insert(0, "none")
         cases = [
             (f"{model} {api}/{effort}", test_basic(model, api, effort))

@@ -37,9 +37,9 @@ def test_registry():
     assert model.output_cost == 5.0
     assert model.reasoning_model and model.supports_responses
     assert model.supports_images and model.supports_verbosity
-    assert model.supports_xhigh and model.supports_max_reasoning
-    assert model.supports_reasoning_none
-    assert not model.supports_minimal_reasoning
+    assert ("xhigh" in model.reasoning_efforts) and ("max" in model.reasoning_efforts)
+    assert "none" in model.reasoning_efforts
+    assert "minimal" not in model.reasoning_efforts
 
 
 async def test_responses_efforts():

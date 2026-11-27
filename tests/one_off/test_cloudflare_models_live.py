@@ -16,14 +16,9 @@ from lm_deluge.prompt import Image
 
 MODEL_IDS = [
     "deepseek-v4.1-flash-1017-cf",
-    "glm-5.3-flash-cf",
+    "glm-5.3-cf",
     "qwen3.8-27b-cf",
-    "deepseek-v4-pro-0813-cf",
-    "deepseek-v4-flash-0731-cf",
     "moondream3.1-9b-a2b-cf",
-    "glm-5.2-cf",
-    "kimi-k2.7-code-cf",
-    "kimi-k2.6-cf",
 ]
 
 

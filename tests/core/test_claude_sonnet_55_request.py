@@ -55,7 +55,9 @@ def test_registry_and_aliases():
         assert model.cache_write_cost == 2.5
         assert model.output_cost == 10.0
         assert model.reasoning_model and model.supports_json and model.supports_images
-        assert model.supports_xhigh and model.supports_max_reasoning
+        assert ("xhigh" in model.reasoning_efforts) and (
+            "max" in model.reasoning_efforts
+        )
         if model.provider == "bedrock":
             assert model.regions
 
@@ -87,7 +89,7 @@ def test_direct_adaptive_binding_controls():
         "type": "adaptive",
         "block_binding": {"prefix_mismatch_behavior": "error"},
     }
-    assert body["output_config"]["effort"] == "high"
+    assert "output_config" not in body
     assert "thinking-binding-controls-2026-08-01" in headers["anthropic-beta"]
 
     drop_body, _ = _build_anthropic_request(
@@ -98,9 +100,9 @@ def test_direct_adaptive_binding_controls():
     }
 
 
-def test_between_tools_for_none_and_zero_budget():
+def test_between_tools_for_zero_budget():
     model = APIModel.from_registry("claude-5.5-sonnet")
-    for params in ({"reasoning_effort": "none"}, {"thinking_budget": 0}):
+    for params in ({"thinking_budget": 0},):
         body, headers = _build_anthropic_request(model, _ctx(model.id, **params))
         assert body["thinking"] == {"type": "between_tools"}
         assert "thinking-binding-controls-2026-08-01" not in headers.get(
@@ -117,9 +119,7 @@ def test_between_tools_rejects_high_output_effort():
                 lambda output_param=output_param, effort=effort: (
                     _build_anthropic_request(
                         model,
-                        _ctx(
-                            model.id, reasoning_effort="none", **{output_param: effort}
-                        ),
+                        _ctx(model.id, thinking_budget=0, **{output_param: effort}),
                     )
                 ),
             )
@@ -170,7 +170,7 @@ async def test_bedrock_request():
         assert "anthropic_beta" not in body
 
         none_body, _, _, _, _ = await _build_anthropic_bedrock_request(
-            model, _ctx(model_id, reasoning_effort="none")
+            model, _ctx(model_id, thinking_budget=0)
         )
         assert none_body["thinking"] == {"type": "between_tools"}
         assert "anthropic_beta" not in none_body
@@ -178,7 +178,7 @@ async def test_bedrock_request():
 
 def test_sonnet_5_disabled_and_ephemeral_warning():
     model = APIModel.from_registry("claude-5-sonnet")
-    body, _ = _build_anthropic_request(model, _ctx(model.id, reasoning_effort="none"))
+    body, _ = _build_anthropic_request(model, _ctx(model.id, thinking_budget=0))
     assert body["thinking"] == {"type": "disabled"}
 
     for model_id in SONNET_55_MODELS:
@@ -193,7 +193,7 @@ async def run_all_tests():
     test_registry_and_aliases()
     test_sonnet_version_detection()
     test_direct_adaptive_binding_controls()
-    test_between_tools_for_none_and_zero_budget()
+    test_between_tools_for_zero_budget()
     test_between_tools_rejects_high_output_effort()
     test_passthrough_disabled_thinking_and_forced_tools_rejected()
     test_sampling_params_omitted_and_task_budget_beta()

@@ -23,10 +23,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.01,
         "cache_write_cost": 0.125,
         "output_cost": 0.50,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
     },
     "claude-5.5-sonnet": {
         "id": "claude-5.5-sonnet",
@@ -40,10 +38,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.20,
         "cache_write_cost": 2.5,
         "output_cost": 10.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
     },
     "claude-5.5-opus": {
         "id": "claude-5.5-opus",
@@ -57,10 +53,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.20,
         "cache_write_cost": 5.0,
         "output_cost": 20.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
     },
     "claude-5-opus": {
         "id": "claude-5-opus",
@@ -74,10 +68,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.50,
         "cache_write_cost": 6.25,
         "output_cost": 25.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
     },
     "claude-5-sonnet": {
         "id": "claude-5-sonnet",
@@ -91,7 +83,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.20,
         "cache_write_cost": 2.5,
         "output_cost": 10.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
         "supports_images": True,
     },
     "claude-fable-5": {
@@ -106,9 +98,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 1.0,
         "cache_write_cost": 12.5,
         "output_cost": 50.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
     },
     "claude-fable-5.1": {
         "id": "claude-fable-5.1",
@@ -126,10 +117,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.25,
         "cache_write_cost": 12.5,
         "output_cost": 50.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
     },
     "claude-fable-5.2": {
         "id": "claude-fable-5.2",
@@ -147,10 +136,8 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.20,
         "cache_write_cost": 10.0,
         "output_cost": 40.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
     },
     "claude-4.8-opus": {
         "id": "claude-4.8-opus",
@@ -164,7 +151,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.50,
         "cache_write_cost": 6.25,
         "output_cost": 25.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
     },
     "claude-4.7-opus": {
@@ -179,7 +166,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.50,
         "cache_write_cost": 6.25,
         "output_cost": 25.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
     },
     "claude-4.6-opus": {
@@ -194,7 +181,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.50,
         "cache_write_cost": 6.25,
         "output_cost": 25.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
     },
     "claude-4.6-sonnet": {
         "id": "claude-4.6-sonnet",
@@ -208,7 +195,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.30,
         "cache_write_cost": 3.75,
         "output_cost": 15.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
         "supports_images": True,
     },
     "claude-4.5-opus": {
@@ -223,7 +210,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.50,
         "cache_write_cost": 6.25,
         "output_cost": 25.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
     },
     "claude-4.5-haiku": {
         "id": "claude-4.5-haiku",
@@ -237,7 +224,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.10,
         "cache_write_cost": 1.25,
         "output_cost": 3.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
     },
     "claude-4.5-sonnet": {
         "id": "claude-4.5-sonnet",
@@ -251,7 +238,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.30,
         "cache_write_cost": 3.75,
         "output_cost": 15.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
         "supports_images": True,
     },
     "claude-4.1-opus": {
@@ -266,7 +253,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 1.50,
         "cache_write_cost": 18.75,
         "output_cost": 75.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
         "supports_images": True,
     },
     "claude-4-opus": {
@@ -281,7 +268,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 1.50,
         "cache_write_cost": 18.75,
         "output_cost": 75.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
         "supports_images": True,
     },
     "claude-4-sonnet": {
@@ -310,7 +297,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.30,
         "cache_write_cost": 3.75,
         "output_cost": 15.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "low", "medium", "high"],
         "supports_images": True,
     },
     # "claude-3.6-sonnet": {

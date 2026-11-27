@@ -1,9 +1,12 @@
 from typing import Annotated, Literal, TypeAlias, overload
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 ReasoningEffort: TypeAlias = Literal[
     "none", "minimal", "low", "medium", "high", "xhigh", "max"
+]
+ReasoningSupport: TypeAlias = Literal[
+    "none", "minimal", "low", "medium", "high", "xhigh", "max", "numeric"
 ]
 # Numeric effort is only accepted by providers that support it (Tinker).
 FloatReasoningEffort: TypeAlias = Annotated[float, Field(ge=0.0, le=0.99)]
@@ -16,11 +19,11 @@ def named_reasoning_effort(effort: ReasoningEffortValue) -> ReasoningEffort: ...
 def named_reasoning_effort(effort: None) -> None: ...
 @overload
 def named_reasoning_effort(
-    effort: ReasoningEffortValue | None,
-) -> ReasoningEffort | None: ...
+    effort: ReasoningEffortValue | Literal["default"] | None,
+) -> ReasoningEffort | Literal["default"] | None: ...
 def named_reasoning_effort(
-    effort: ReasoningEffortValue | None,
-) -> ReasoningEffort | None:
+    effort: ReasoningEffortValue | Literal["default"] | None,
+) -> ReasoningEffort | Literal["default"] | None:
     """Narrow to a named effort level for providers that only accept those.
 
     APIModel.make_request already rejects numeric effort for such models; this
@@ -46,7 +49,7 @@ class SamplingParams(BaseModel):
     max_new_tokens: int = 2_048
     global_effort: GlobalEffort | None = None
     verbosity: GlobalEffort | None = None
-    reasoning_effort: ReasoningEffortValue | None = None
+    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default"
     thinking_budget: int | None = None
     logprobs: bool = False
     top_logprobs: int | None = None
@@ -56,6 +59,11 @@ class SamplingParams(BaseModel):
     # Anthropic Opus 4.7+ only - advisory token budget for the full agentic loop.
     # Minimum 20_000 per Anthropic's API; we don't enforce that here.
     task_budget: int | None = None
+
+    @field_validator("reasoning_effort", mode="before")
+    @classmethod
+    def normalize_reasoning_default(cls, value):
+        return "default" if value is None else value
 
     @model_validator(mode="before")
     @classmethod

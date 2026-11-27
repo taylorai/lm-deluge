@@ -37,11 +37,11 @@ def test_opus_48_aliases():
     assert APIModel.from_registry("claude-opus-4.8").id == "claude-4.8-opus"
 
 
-def test_opus_48_default_effort_high_and_adaptive_summarized():
+def test_opus_48_default_omits_thinking():
     ctx = _ctx("claude-4.8-opus")
     body, _ = _build_anthropic_request(OPUS, ctx)
-    assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
-    assert body["output_config"]["effort"] == "high"
+    assert "thinking" not in body
+    assert "output_config" not in body
 
 
 def test_opus_48_xhigh_passes_through():
@@ -78,7 +78,7 @@ def test_opus_48_task_budget_sets_output_config_and_beta_header():
 if __name__ == "__main__":
     test_opus_48_registered()
     test_opus_48_aliases()
-    test_opus_48_default_effort_high_and_adaptive_summarized()
+    test_opus_48_default_omits_thinking()
     test_opus_48_xhigh_passes_through()
     test_opus_48_budget_tokens_translated()
     test_opus_48_drops_temperature_and_top_p()

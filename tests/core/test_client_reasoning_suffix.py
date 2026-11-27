@@ -19,7 +19,7 @@ def test_with_models_normalizes_and_expands_sampling_params():
     assert client.models == ["gpt-5", "gpt-4o-mini"]
     assert len(client.sampling_params) == 2
     assert client.sampling_params[0].reasoning_effort == "low"
-    assert client.sampling_params[1].reasoning_effort is None
+    assert client.sampling_params[1].reasoning_effort == "default"
 
 
 def test_each_model_keeps_its_own_reasoning_suffix():

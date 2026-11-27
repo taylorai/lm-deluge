@@ -20,7 +20,7 @@ GOOGLE_MODELS = {
         "input_cost": 1.25,
         "cached_input_cost": 0.125,
         "output_cost": 10.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     "gemini-2.5-flash": {
@@ -34,7 +34,7 @@ GOOGLE_MODELS = {
         "input_cost": 0.3,
         "cached_input_cost": 0.03,
         "output_cost": 2.5,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     "gemini-2.5-flash-lite": {
@@ -48,7 +48,7 @@ GOOGLE_MODELS = {
         "input_cost": 0.1,
         "cached_input_cost": 0.01,
         "output_cost": 0.4,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     # Gemini 3 models - advanced reasoning with thought signatures
@@ -63,7 +63,7 @@ GOOGLE_MODELS = {
         "input_cost": 1.5,
         "cached_input_cost": 0.15,
         "output_cost": 9.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     "gemini-3.5-flash-lite": {
@@ -77,7 +77,7 @@ GOOGLE_MODELS = {
         "input_cost": 0.3,
         "cached_input_cost": 0.03,
         "output_cost": 2.5,
-        "reasoning_model": True,
+        "reasoning_efforts": ["minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     **{
@@ -92,7 +92,10 @@ GOOGLE_MODELS = {
             "input_cost": 0.75,
             "cached_input_cost": 0.075,
             "output_cost": 3.75,
-            "reasoning_model": True,
+            "reasoning_efforts": (
+                ["minimal"] if model_name == "gemini-3.6-flash" else []
+            )
+            + ["low", "medium", "high"],
             "supports_images": True,
             "omit_default_sampling_params": True,
         }
@@ -116,9 +119,8 @@ GOOGLE_MODELS = {
         "input_cost": 3.0,
         "cached_input_cost": 0.15,
         "output_cost": 15.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_images": True,
-        "supports_xhigh": True,
         "omit_default_sampling_params": True,
     },
     # Gemini 4 Hydrogen: flat pricing across the 1M context window; implicit
@@ -134,9 +136,8 @@ GOOGLE_MODELS = {
         "input_cost": 1.5,
         "cached_input_cost": 0.075,
         "output_cost": 7.5,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_images": True,
-        "supports_xhigh": True,
         "omit_default_sampling_params": True,
     },
     # Gemini 4 Carbon and Argon share launch pricing through 2026-11-30;
@@ -154,7 +155,7 @@ GOOGLE_MODELS = {
             "input_cost": 2.0,
             "cached_input_cost": 0.1,
             "output_cost": 10.0,
-            "reasoning_model": True,
+            "reasoning_efforts": ["low", "medium", "high"],
             "supports_images": True,
             "omit_default_sampling_params": True,
         }
@@ -175,7 +176,7 @@ GOOGLE_MODELS = {
         "cached_input_cost": 0.2,  # <200k tokens
         "output_cost": 12.0,  # <200k tokens
         # Note: >200k tokens pricing is $4/$18 per million
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
         "supports_images": True,
     },
     "gemini-3-flash-preview": {
@@ -189,7 +190,7 @@ GOOGLE_MODELS = {
         "input_cost": 0.5,
         "cached_input_cost": 0.05,
         "output_cost": 3.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     # Gemini 3.1 Flash Lite
@@ -204,7 +205,7 @@ GOOGLE_MODELS = {
         "input_cost": 0.25,
         "cached_input_cost": 0.025,
         "output_cost": 1.5,
-        "reasoning_model": True,
+        "reasoning_efforts": ["minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     "gemini-3.1-flash-lite-preview": {
@@ -218,7 +219,7 @@ GOOGLE_MODELS = {
         "input_cost": 0.25,
         "cached_input_cost": 0.025,
         "output_cost": 1.5,
-        "reasoning_model": True,
+        "reasoning_efforts": ["minimal", "low", "medium", "high"],
         "supports_images": True,
     },
     # Gemini 2.5 Computer Use model
@@ -233,7 +234,7 @@ GOOGLE_MODELS = {
         "input_cost": 1.25,  # same as gemini-2.5-pro for now
         "cached_input_cost": 0.31,
         "output_cost": 10.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "minimal", "low", "medium", "high"],
         "supports_images": True,
     },
 }

@@ -12,7 +12,46 @@ print(len(registry), "models available")
 print(next(iter(registry.values())))
 ```
 
-`registry` maps **model IDs** (the values you pass to `LLMClient`) to `APIModel` objects containing API base URLs, env vars, pricing, and capability flags (`supports_json`, `supports_logprobs`, `supports_responses`, `reasoning_model`). To see the external name sent to the provider, inspect `APIModel.name`.
+`registry` maps **model IDs** (the values you pass to `LLMClient`) to `APIModel` objects containing API base URLs, env vars, pricing, and capability flags (`supports_json`, `supports_logprobs`, `supports_responses`, `reasoning_efforts`). To see the external name sent to the provider, inspect `APIModel.name`.
+
+`APIModel.reasoning_efforts` is a tuple of supported levels: `none`, `minimal`,
+`low`, `medium`, `high`, `xhigh`, `max`, or `numeric` (float effort). An empty tuple
+means no reasoning support; the read-only `reasoning_model` property and
+`find_models(reasoning_model=True)` remain available. Registry dictionaries may
+supply a list, which is normalized to a tuple.
+
+If you don't set `reasoning_effort`, LM Deluge sends no effort, thinking level,
+or thinking budget: the provider's default applies. The request value defaults
+to `"default"`; an explicit `None` is accepted as the same value for compatibility.
+`"default"` passes through normalization unchanged and is never a supported level
+in `APIModel.reasoning_efforts`. Thinking text may still be requested without
+changing whether the model thinks.
+
+Provider defaults vary by model: for example, medium on GPT-6, Opus 5.5 and
+Haiku 5.5; high on Fable, Sonnet 5.5 and Gemini 4 Neon/Hydrogen; and max on
+Kimi K3. Set the effort explicitly when cost or latency matters.
+
+Anthropic documents that disabling thinking on Claude Opus 5 can cause tool
+calls or XML tags to leak into text.
+
+All providers share one fallback policy for unsupported named efforts, warning
+once per model and conversion. The first supported substitute is selected:
+
+| Requested | Substitutes, in preference order |
+| --- | --- |
+| none | minimal, low, medium, high, xhigh, max |
+| minimal | none, low, medium, high, xhigh, max |
+| low | minimal, medium, none, high, xhigh, max |
+| medium | high, low, xhigh, minimal, max, none |
+| high | xhigh, medium, max, low, minimal, none |
+| xhigh | high, max, medium, low, minimal, none |
+| max | xhigh, high, medium, low, minimal, none |
+
+Numeric effort raises `ValueError` unless `numeric` is supported. Providers then
+map supported levels to their API's effort names or thinking budgets. For one
+release, `register_model` and legacy registry dictionaries still accept the old
+reasoning flags, translating them with a `DeprecationWarning`; new code should
+pass `reasoning_efforts` directly.
 
 ## Provider Modules
 

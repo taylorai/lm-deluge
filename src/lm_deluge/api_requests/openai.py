@@ -15,7 +15,7 @@ from lm_deluge.util.schema import (
 from lm_deluge.warnings import maybe_warn
 
 from ..config import SamplingParams
-from ..models import APIModel
+from ..models import APIModel, normalize_reasoning_effort
 from ..prompt import CachePattern, Conversation, Message, Part, Text, Thinking, ToolCall
 from ..usage import Usage
 from .base import APIRequestBase, APIResponse, parse_retry_after
@@ -64,46 +64,6 @@ def _normalize_openai_verbosity(
         )
 
     return mapped
-
-
-def _normalize_openai_reasoning_effort(
-    model: APIModel,
-    requested: str | float | None,
-    *,
-    model_name: str,
-) -> str | float:
-    effort = requested
-    if effort is None:
-        return "low"
-    if isinstance(effort, (int, float)):
-        # Numeric effort (Tinker); APIModel.make_request gates support
-        return float(effort)
-
-    if effort == "none" and not model.supports_reasoning_none:
-        maybe_warn("WARN_NONE_TO_LOW", model_name=model_name)
-        return "low"
-
-    if effort == "minimal" and model.supports_minimal_reasoning:
-        return "minimal"
-    if effort == "minimal" and model.supports_reasoning_none:
-        maybe_warn("WARN_MINIMAL_TO_NONE", model_name=model_name)
-        return "none"
-    if effort == "minimal" and "gpt-5" not in model.id:
-        maybe_warn("WARN_MINIMAL_TO_LOW", model_name=model_name)
-        return "low"
-
-    if effort == "xhigh" and not model.supports_xhigh:
-        maybe_warn("WARN_XHIGH_TO_HIGH", model_name=model_name)
-        return "high"
-
-    if effort == "max" and not model.supports_max_reasoning:
-        if model.supports_xhigh:
-            maybe_warn("WARN_MAX_TO_XHIGH", model_name=model_name)
-            return "xhigh"
-        maybe_warn("WARN_MAX_TO_HIGH", model_name=model_name)
-        return "high"
-
-    return effort
 
 
 async def _build_oa_chat_request(
@@ -156,43 +116,36 @@ async def _build_oa_chat_request(
     else:
         request_json["max_completion_tokens"] = sampling_params.max_new_tokens
     if model.reasoning_model:
+        requested = sampling_params.reasoning_effort
+        effort = normalize_reasoning_effort(model, requested)
+        # Mercury calls disabled/minimal reasoning "instant" on its wire API.
+        if "mercury" in model.id and isinstance(effort, str):
+            effort = {"none": "instant", "minimal": "instant"}.get(effort, effort)
+        # OpenAI Chat (direct and on Azure) spells the top Responses effort
+        # (max) as xhigh.
         if (
-            sampling_params.reasoning_effort is None
-            and model.omit_default_reasoning_effort
+            effort == "max"
+            and model.provider in {"openai", "azure"}
+            and model.name.startswith("gpt-")
         ):
-            effort = None
-        elif "gemini" in model.id and sampling_params.reasoning_effort in [
-            None,
-            "none",
-        ]:
-            effort = "none"
-        elif "mercury" in model.id and sampling_params.reasoning_effort in [
-            None,
-            "none",
-            "minimal",
-        ]:
-            effort = "instant"
-        else:
-            effort = _normalize_openai_reasoning_effort(
-                model,
-                sampling_params.reasoning_effort,
-                model_name=context.model_name,
-            )
-        # OpenAI only accepts 'max' on the Responses API, not chat completions
-        if effort == "max" and "api.openai.com" in model.api_base:
-            maybe_warn("WARN_MAX_TO_XHIGH_CHAT", model_name=context.model_name)
             effort = "xhigh"
-        # GPT-5.2+ and gpt-5.1-codex-max don't support temperature/top_p when reasoning is enabled
-        if model.supports_xhigh and effort not in {None, "none"}:
+        # Provider-default reasoning still needs sampling parameters omitted.
+        # Preserve the existing restrictions for explicit effort levels.
+        if effort == "default" or (
+            "xhigh" in model.reasoning_efforts and effort not in {None, "none"}
+        ):
             request_json.pop("temperature", None)
             request_json.pop("top_p", None)
         elif not model.omit_default_sampling_params:
             request_json["temperature"] = 1.0
             request_json["top_p"] = 1.0
-        if effort is not None:
+        if model.provider == "deepseek" and effort == "none":
+            # DeepSeek turns thinking off with a separate toggle, not an effort.
+            request_json["thinking"] = {"type": "disabled"}
+        elif effort not in {None, "default"}:
             request_json["reasoning_effort"] = effort
     else:
-        if sampling_params.reasoning_effort:
+        if sampling_params.reasoning_effort != "default":
             maybe_warn("WARN_REASONING_UNSUPPORTED", model_name=context.model_name)
 
     if sampling_params.logprobs:
@@ -471,36 +424,25 @@ async def _build_oa_responses_request(
         request_json["max_output_tokens"] = sampling_params.max_new_tokens
 
     if model.reasoning_model:
-        if (
-            sampling_params.reasoning_effort is None
-            and model.omit_default_reasoning_effort
+        requested = sampling_params.reasoning_effort
+        effort = normalize_reasoning_effort(model, requested)
+        # Provider-default reasoning still needs sampling parameters omitted.
+        # Preserve the existing restrictions for explicit effort levels.
+        if effort == "default" or (
+            "xhigh" in model.reasoning_efforts and effort not in {None, "none"}
         ):
-            effort = None
-        elif "gemini" in model.id and sampling_params.reasoning_effort in [
-            None,
-            "none",
-        ]:
-            effort = "none"
-        else:
-            effort = _normalize_openai_reasoning_effort(
-                model,
-                sampling_params.reasoning_effort,
-                model_name=context.model_name,
-            )
-        # GPT-5.2+ and gpt-5.1-codex-max don't support temperature/top_p when reasoning is enabled
-        if model.supports_xhigh and effort not in {None, "none"}:
             request_json.pop("temperature", None)
             request_json.pop("top_p", None)
         elif not model.omit_default_sampling_params:
             request_json["temperature"] = 1.0
             request_json["top_p"] = 1.0
-        if effort is not None:
-            request_json["reasoning"] = {
-                "effort": effort,
-                "summary": "auto",
-            }
+        request_json["reasoning"] = (
+            {"summary": "auto"}
+            if effort in {None, "default"}
+            else {"effort": effort, "summary": "auto"}
+        )
     else:
-        if sampling_params.reasoning_effort:
+        if sampling_params.reasoning_effort != "default":
             maybe_warn("WARN_REASONING_UNSUPPORTED", model_name=context.model_name)
 
     verbosity = _normalize_openai_verbosity(

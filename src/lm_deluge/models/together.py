@@ -83,7 +83,7 @@ TOGETHER_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.18,
         "output_cost": 0.59,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "gpt-oss-20b-together": {
         "id": "gpt-oss-20b-together",
@@ -94,7 +94,7 @@ TOGETHER_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.18,
         "output_cost": 0.59,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "trinity-mini-together": {
         "id": "trinity-mini-together",
@@ -105,6 +105,6 @@ TOGETHER_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.18,
         "output_cost": 0.59,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
 }

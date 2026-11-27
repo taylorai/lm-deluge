@@ -7,6 +7,7 @@ import aiohttp
 
 from ..config import SamplingParams
 from ..prompt import CachePattern, Conversation
+from ..reasoning import normalize_reasoning_effort
 from ..tracker import StatusTracker
 from ..warnings import maybe_warn
 from .streaming import TextDeltaCallback
@@ -112,40 +113,39 @@ class RequestContext:
                 "background=True is incompatible with stateless Responses requests"
             )
 
-        # OpenAI models hosted on Azure AI Foundry share the same Chat Completions
-        # restriction, so match on the deployed model name rather than the registry id.
+        # GPT-5.4+ and GPT-6.x Chat Completions accept function tools only with
+        # reasoning disabled (verified live on OpenAI, Azure and Bedrock). Match on
+        # the deployed model name (minus Bedrock's "us.openai." style prefix)
+        # rather than the registry id.
+        base_name = model.name.rsplit("openai.", 1)[-1]
         if (
-            model.provider in {"openai", "azure"}
-            and model.api_spec == "openai"
+            model.provider in {"openai", "azure", "bedrock"}
+            and base_name.startswith(("gpt-5.4", "gpt-5.5", "gpt-5.6", "gpt-6"))
             and model.reasoning_model
             and model.supports_responses
             and not self.use_responses_api
             and (self.extra_body or {}).get("tools", self.tools)
         ):
-            if model.name in {"gpt-6-sol", "gpt-6-luna"}:
-                # Chat Completions permits tools only with reasoning disabled.
-                # Match the builder's minimal -> none normalization and its
-                # final passthrough override; omitted effort defaults to low.
-                effort = self.sampling_params.reasoning_effort
-                if effort == "minimal":
-                    effort = "none"
-                effort = (self.extra_body or {}).get("reasoning_effort", effort)
-                if effort != "none":
-                    raise ValueError(
-                        f"Invalid config for model '{self.model_name}': OpenAI chat "
-                        "completions does not support function tools with reasoning "
-                        "enabled. Set use_responses_api=True or explicitly set "
-                        "reasoning_effort='none'."
-                    )
-            elif model.name.startswith(
-                ("gpt-5.4", "gpt-5.5", "gpt-5.6", "gpt-6.1", "gpt-6.2")
-            ):
+            # Match the body builder and its final passthrough override.
+            effort = normalize_reasoning_effort(
+                model, self.sampling_params.reasoning_effort
+            )
+            effort = (self.extra_body or {}).get("reasoning_effort", effort)
+            if effort == "none":
+                return
+            prefix = (
+                f"Invalid config for model '{self.model_name}': OpenAI chat "
+                "completions does not support function tools with reasoning enabled."
+            )
+            if "none" in model.reasoning_efforts:
                 raise ValueError(
-                    f"Invalid config for model '{self.model_name}': OpenAI chat "
-                    "completions does not support function tools together with "
-                    "reasoning_effort for this model. Set use_responses_api=True "
-                    "or remove tools/reasoning."
+                    f"{prefix} Set use_responses_api=True or explicitly set "
+                    "reasoning_effort='none'."
                 )
+            raise ValueError(
+                f"{prefix} This model cannot disable reasoning, so set "
+                "use_responses_api=True."
+            )
 
     def maybe_callback(self, response, tracker):
         if not self.callback:

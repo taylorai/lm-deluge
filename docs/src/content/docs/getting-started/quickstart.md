@@ -97,7 +97,7 @@ import asyncio
 from lm_deluge import LLMClient
 
 async def main():
-    client = LLMClient(["gpt-5.1-codex"], use_responses_api=True)
+    client = LLMClient(["gpt-5.2"], use_responses_api=True)
     responses = await client.process_prompts_async(
         ["Write a Python function that reverses a linked list."],
         return_completions_only=True,

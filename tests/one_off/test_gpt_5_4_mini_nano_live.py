@@ -25,7 +25,7 @@ async def test_model(
     """Verify registry metadata and a live OpenAI round-trip for one model."""
     model = APIModel.from_registry(model_name)
     assert model.reasoning_model, f"{model_name} should be a reasoning model"
-    assert model.supports_xhigh, f"{model_name} should support xhigh"
+    assert "xhigh" in model.reasoning_efforts, f"{model_name} should support xhigh"
     assert model.supports_responses, f"{model_name} should support Responses API"
     assert model.supports_images, f"{model_name} should support images"
     assert model.supports_json, f"{model_name} should support JSON mode"

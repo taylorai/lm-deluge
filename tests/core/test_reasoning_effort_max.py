@@ -8,11 +8,12 @@ from lm_deluge.config import SamplingParams
 from lm_deluge.models import APIModel
 
 
-def test_canonical_model_name_wins_over_max_suffix():
-    client = LLMClient("gpt-5.1-codex-max", use_responses_api=True)
+def test_canonical_model_name_wins_over_effort_suffix():
+    # "mistral-medium" ends in an effort suffix but is itself a registry id.
+    client = LLMClient("mistral-medium")
 
-    assert client.models == ["gpt-5.1-codex-max"]
-    assert client.reasoning_effort is None
+    assert client.models == ["mistral-medium"]
+    assert client.reasoning_effort == "default"
 
 
 def test_explicit_max_suffix_still_applies_to_registered_model():
@@ -42,13 +43,11 @@ def test_legacy_anthropic_max_maps_to_high_budget():
         "budget_tokens": 16_384,
     }
     assert request_json["max_tokens"] == 17_408
-    assert any(
-        "'max' reasoning effort is not supported" in str(w.message) for w in caught
-    )
+    assert any("Reasoning effort max not supported" in str(w.message) for w in caught)
 
 
 async def main():
-    test_canonical_model_name_wins_over_max_suffix()
+    test_canonical_model_name_wins_over_effort_suffix()
     test_explicit_max_suffix_still_applies_to_registered_model()
     test_legacy_anthropic_max_maps_to_high_budget()
     print("Reasoning effort max regression tests passed")

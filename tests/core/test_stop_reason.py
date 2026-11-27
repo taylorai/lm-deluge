@@ -34,7 +34,7 @@ PROVIDERS = [
     (OpenAIResponsesRequest, "gpt-4.1-mini", "responses"),
     (GeminiRequest, "gemini-3.8-flash", "gemini"),
     (MistralRequest, "mistral-medium", "chat"),
-    (CloudflareRequest, "kimi-k2.5-cf", "chat"),
+    (CloudflareRequest, "glm-5.3-cf", "chat"),
 ]
 
 
@@ -116,7 +116,7 @@ async def test_json():
 
     for cls, model in [
         (OpenAIRequest, "gpt-4.1-mini"),
-        (CloudflareRequest, "kimi-k2.5-cf"),
+        (CloudflareRequest, "glm-5.3-cf"),
         (MistralRequest, "mistral-medium"),
     ]:
         data = fixture("chat", "stop")

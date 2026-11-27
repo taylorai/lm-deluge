@@ -7,6 +7,7 @@ from aiohttp import ClientResponse
 from lm_deluge.api_requests.context import RequestContext
 from lm_deluge.models import APIModel
 from lm_deluge.prompt import Conversation, Image, Message, Text
+from lm_deluge.reasoning import normalize_reasoning_effort
 
 from .base import APIRequestBase, APIResponse
 
@@ -103,7 +104,9 @@ async def _build_moondream_request(
         payload["question"] = question
         reasoning = extra.pop("reasoning", None)
         if reasoning is None:
-            reasoning = context.sampling_params.reasoning_effort not in {None, "none"}
+            reasoning = normalize_reasoning_effort(
+                model, context.sampling_params.reasoning_effort
+            ) not in {None, "default", "none"}
         if reasoning:
             payload["reasoning"] = True
     elif task in {"detect", "point", "segment"}:

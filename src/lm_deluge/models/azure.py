@@ -16,7 +16,7 @@ AZURE_MODELS = {
         "input_cost": 0.15,
         "cached_input_cost": 0.15,
         "output_cost": 0.60,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "deepseek-v3.2-azure": {
         "id": "deepseek-v3.2-azure",
@@ -30,7 +30,7 @@ AZURE_MODELS = {
         "input_cost": 0.15,
         "cached_input_cost": 0.15,
         "output_cost": 0.60,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # GPT-4.1 series
     "gpt-4.1-azure": {
@@ -45,7 +45,6 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 0.50,
         "output_cost": 8.00,
-        "reasoning_model": False,
     },
     "gpt-4.1-mini-azure": {
         "id": "gpt-4.1-mini-azure",
@@ -59,7 +58,6 @@ AZURE_MODELS = {
         "input_cost": 0.40,
         "cached_input_cost": 0.10,
         "output_cost": 1.60,
-        "reasoning_model": False,
     },
     "gpt-4.1-nano-azure": {
         "id": "gpt-4.1-nano-azure",
@@ -73,7 +71,6 @@ AZURE_MODELS = {
         "input_cost": 0.10,
         "cached_input_cost": 0.025,
         "output_cost": 0.40,
-        "reasoning_model": False,
     },
     # GPT-5 series
     "gpt-5-azure": {
@@ -88,7 +85,7 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 0.50,
         "output_cost": 8.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_verbosity": True,
     },
     "gpt-5-mini-azure": {
@@ -103,7 +100,7 @@ AZURE_MODELS = {
         "input_cost": 0.40,
         "cached_input_cost": 0.10,
         "output_cost": 1.60,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_verbosity": True,
     },
     "gpt-5-nano-azure": {
@@ -118,7 +115,7 @@ AZURE_MODELS = {
         "input_cost": 0.10,
         "cached_input_cost": 0.025,
         "output_cost": 0.40,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_verbosity": True,
     },
     "gpt-5.1-azure": {
@@ -133,7 +130,7 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 0.50,
         "output_cost": 8.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_verbosity": True,
     },
     "gpt-5.2-azure": {
@@ -148,8 +145,7 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 0.50,
         "output_cost": 8.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
         "supports_verbosity": True,
     },
     # Kimi
@@ -165,7 +161,7 @@ AZURE_MODELS = {
         "input_cost": 0.15,
         "cached_input_cost": 0.15,
         "output_cost": 0.60,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # Llama
     "llama-4-maverick-azure": {
@@ -180,7 +176,6 @@ AZURE_MODELS = {
         "input_cost": 0.15,
         "cached_input_cost": 0.15,
         "output_cost": 0.60,
-        "reasoning_model": False,
     },
     # Mistral
     "mistral-large-3-azure": {
@@ -195,7 +190,6 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 2.00,
         "output_cost": 6.00,
-        "reasoning_model": False,
     },
     # GPT-4o series
     "gpt-4o-azure": {
@@ -210,7 +204,6 @@ AZURE_MODELS = {
         "input_cost": 2.50,
         "cached_input_cost": 1.25,
         "output_cost": 10.00,
-        "reasoning_model": False,
     },
     "gpt-4o-mini-azure": {
         "id": "gpt-4o-mini-azure",
@@ -224,7 +217,6 @@ AZURE_MODELS = {
         "input_cost": 0.15,
         "cached_input_cost": 0.075,
         "output_cost": 0.60,
-        "reasoning_model": False,
     },
     # GPT-6 series (Azure prices match OpenAI direct; short-context tier)
     "gpt-6.2-astra-azure": {
@@ -241,9 +233,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.4,
         "cache_write_cost": 10.0,
         "output_cost": 40.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-6.2-sol-azure": {
@@ -260,9 +250,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.1,
         "cache_write_cost": 2.5,
         "output_cost": 10.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-6.1-terra-azure": {
@@ -279,10 +267,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.05,
         "cache_write_cost": 1.25,
         "output_cost": 5.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-6.1-sol-azure": {
@@ -299,9 +284,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.1,
         "cache_write_cost": 2.5,
         "output_cost": 10.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-6-sol-azure": {
@@ -318,10 +301,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.2,
         "cache_write_cost": 2.5,
         "output_cost": 10.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-6-luna-azure": {
@@ -338,10 +318,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.01,
         "cache_write_cost": 0.125,
         "output_cost": 0.5,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-6-astra-azure": {
@@ -358,9 +335,7 @@ AZURE_MODELS = {
         "cached_input_cost": 1.00,
         "cache_write_cost": 12.5,
         "output_cost": 50.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     # GPT-5.6 series
@@ -378,10 +353,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.5,
         "cache_write_cost": 6.25,
         "output_cost": 30.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-5.6-luna-azure": {
@@ -398,10 +370,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.02,
         "cache_write_cost": 0.25,
         "output_cost": 1.2,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     "gpt-5.6-terra-azure": {
@@ -418,10 +387,7 @@ AZURE_MODELS = {
         "cached_input_cost": 0.2,
         "cache_write_cost": 2.5,
         "output_cost": 12.00,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_max_reasoning": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_verbosity": True,
     },
     # ChatGPT's current chat model (non-reasoning)
@@ -437,7 +403,6 @@ AZURE_MODELS = {
         "input_cost": 5.00,
         "cached_input_cost": 0.5,
         "output_cost": 30.00,
-        "reasoning_model": False,
     },
     # Grok (Azure prices; short-context tier)
     "grok-4.6-azure": {
@@ -451,7 +416,7 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 0.5,
         "output_cost": 6.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "grok-4.3-azure": {
         "id": "grok-4.3-azure",
@@ -464,7 +429,7 @@ AZURE_MODELS = {
         "input_cost": 1.25,
         "cached_input_cost": 0.2,
         "output_cost": 2.5,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # DeepSeek V4 (Azure prices)
     "deepseek-v4-pro-azure": {
@@ -476,8 +441,9 @@ AZURE_MODELS = {
         "api_spec": "openai",
         "input_cost": 1.74,
         "cached_input_cost": 0.145,
+        # Azure: thinking is off unless reasoning_effort is set (verified live).
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 3.48,
-        "reasoning_model": False,
     },
     "deepseek-v4-flash-azure": {
         "id": "deepseek-v4-flash-azure",
@@ -488,8 +454,9 @@ AZURE_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.19,
         "cached_input_cost": 0.028,
+        # Azure: thinking is off unless reasoning_effort is set (verified live).
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 0.51,
-        "reasoning_model": False,
     },
     "deepseek-v4.1-flash-1017-azure": {
         "id": "deepseek-v4.1-flash-1017-azure",
@@ -500,8 +467,9 @@ AZURE_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.30,
         "cached_input_cost": 0.007,
+        # Azure: thinking is off unless reasoning_effort is set (verified live).
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 1.20,
-        "reasoning_model": False,
     },
     # Kimi (Azure prices)
     "kimi-k2.6-azure": {
@@ -514,7 +482,7 @@ AZURE_MODELS = {
         "input_cost": 0.95,
         "cached_input_cost": 0.16,
         "output_cost": 4.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "kimi-k2.7-code-azure": {
         "id": "kimi-k2.7-code-azure",
@@ -526,7 +494,7 @@ AZURE_MODELS = {
         "input_cost": 0.95,
         "cached_input_cost": 0.19,
         "output_cost": 4.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "kimi-k3.1-pro-azure": {
         "id": "kimi-k3.1-pro-azure",
@@ -538,7 +506,7 @@ AZURE_MODELS = {
         "input_cost": 2.30,
         "cached_input_cost": 0.23,
         "output_cost": 11.50,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # Mistral Large 4 (Azure prices, global)
     "mistral-large-4-azure": {
@@ -551,7 +519,6 @@ AZURE_MODELS = {
         "input_cost": 0.70,
         "cached_input_cost": 0.07,
         "output_cost": 2.10,
-        "reasoning_model": False,
     },
     # Microsoft MAI (Azure prices)
     "mai-thinking-1-azure": {
@@ -564,6 +531,6 @@ AZURE_MODELS = {
         "input_cost": 2.00,
         "cached_input_cost": 0.2,
         "output_cost": 8.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
 }

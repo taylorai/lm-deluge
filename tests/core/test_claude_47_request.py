@@ -45,12 +45,11 @@ def test_opus_47_aliases():
 # --- Adaptive thinking: off by default, on when requested ---
 
 
-def test_opus_47_adaptive_summarized_by_default():
-    # Matches lm-deluge's 4.6 default of adaptive-on. We add display=summarized
-    # so reasoning text is visible to callers (and round-trips safely).
+def test_opus_47_default_omits_thinking():
     ctx = _ctx("claude-4.7-opus")
     body, _ = _build_anthropic_request(OPUS, ctx)
-    assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
+    assert "thinking" not in body
+    assert "output_config" not in body
 
 
 def test_opus_47_adaptive_summarized_when_effort_set():
@@ -80,8 +79,8 @@ def test_opus_47_budget_tokens_translated():
     assert "budget_tokens" not in body["thinking"]
 
 
-def test_opus_47_reasoning_none_omits_thinking():
-    ctx = _ctx("claude-4.7-opus", reasoning_effort="none")
+def test_opus_47_zero_budget_omits_thinking():
+    ctx = _ctx("claude-4.7-opus", thinking_budget=0)
     body, _ = _build_anthropic_request(OPUS, ctx)
     assert "thinking" not in body
 
@@ -170,11 +169,11 @@ def test_opus_47_summarized_thinking_roundtrips_exactly():
 if __name__ == "__main__":
     test_opus_47_registered()
     test_opus_47_aliases()
-    test_opus_47_adaptive_summarized_by_default()
+    test_opus_47_default_omits_thinking()
     test_opus_47_adaptive_summarized_when_effort_set()
     test_opus_47_xhigh_passes_through()
     test_opus_47_budget_tokens_translated()
-    test_opus_47_reasoning_none_omits_thinking()
+    test_opus_47_zero_budget_omits_thinking()
     test_opus_47_drops_temperature_and_top_p()
     test_opus_47_drops_temperature_even_when_default()
     test_opus_47_no_prefill()

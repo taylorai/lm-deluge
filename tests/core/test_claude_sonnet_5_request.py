@@ -36,7 +36,7 @@ def test_sonnet_5_registered():
     assert m.reasoning_model
     assert m.supports_json
     assert m.supports_images
-    assert not m.supports_xhigh
+    assert "xhigh" not in m.reasoning_efforts
 
 
 def test_sonnet_5_aliases():
@@ -47,11 +47,11 @@ def test_sonnet_5_default_adaptive_thinking_and_effort():
     ctx = _ctx("claude-5-sonnet")
     body, _ = _build_anthropic_request(SONNET, ctx)
     assert body["thinking"] == {"type": "adaptive"}
-    assert body["output_config"]["effort"] == "high"
+    assert "output_config" not in body
 
 
-def test_sonnet_5_reasoning_none_disables_thinking():
-    ctx = _ctx("claude-5-sonnet", reasoning_effort="none")
+def test_sonnet_5_zero_budget_disables_thinking():
+    ctx = _ctx("claude-5-sonnet", thinking_budget=0)
     body, _ = _build_anthropic_request(SONNET, ctx)
     assert body["thinking"] == {"type": "disabled"}
 
@@ -63,17 +63,17 @@ def test_sonnet_5_reasoning_effort_maps_to_adaptive():
     assert body["output_config"]["effort"] == "medium"
 
 
-def test_sonnet_5_xhigh_maps_to_max():
+def test_sonnet_5_xhigh_maps_to_high():
     ctx = _ctx("claude-5-sonnet", reasoning_effort="xhigh")
     body, _ = _build_anthropic_request(SONNET, ctx)
-    assert body["output_config"]["effort"] == "max"
+    assert body["output_config"]["effort"] == "high"
 
 
 def test_sonnet_5_budget_tokens_translated():
     ctx = _ctx("claude-5-sonnet", thinking_budget=32768)
     body, _ = _build_anthropic_request(SONNET, ctx)
     assert body["thinking"] == {"type": "adaptive"}
-    assert body["output_config"]["effort"] == "max"
+    assert body["output_config"]["effort"] == "high"
     assert "budget_tokens" not in body["thinking"]
 
 
@@ -113,9 +113,9 @@ if __name__ == "__main__":
     test_sonnet_5_registered()
     test_sonnet_5_aliases()
     test_sonnet_5_default_adaptive_thinking_and_effort()
-    test_sonnet_5_reasoning_none_disables_thinking()
+    test_sonnet_5_zero_budget_disables_thinking()
     test_sonnet_5_reasoning_effort_maps_to_adaptive()
-    test_sonnet_5_xhigh_maps_to_max()
+    test_sonnet_5_xhigh_maps_to_high()
     test_sonnet_5_budget_tokens_translated()
     test_sonnet_5_drops_sampling_params()
     test_sonnet_5_drops_default_sampling_params()

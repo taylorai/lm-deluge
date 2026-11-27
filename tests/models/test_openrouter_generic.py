@@ -182,7 +182,7 @@ async def test_generic_openrouter_suffix_in_name_live_api():
 
     # Client should keep the preserved id and avoid setting reasoning effort.
     assert client.model_names == [preserved_id]
-    assert client.reasoning_effort is None
+    assert client.reasoning_effort == "default"
 
     # Make a simple API request to confirm the model works end-to-end.
     results = await client.process_prompts_async(["Reply with the single word: howdy."])

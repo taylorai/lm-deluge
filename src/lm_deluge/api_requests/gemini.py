@@ -10,7 +10,7 @@ from lm_deluge.api_requests.context import RequestContext
 from lm_deluge.warnings import maybe_warn
 
 from ..config import SamplingParams, named_reasoning_effort
-from ..models import APIModel
+from ..models import APIModel, normalize_reasoning_effort
 from ..prompt import Conversation, Message, Text, Thinking, ThoughtSignature, ToolCall
 from ..prompt.file import File
 from ..usage import Usage
@@ -31,6 +31,9 @@ async def _build_gemini_request(
     tools: Sequence[Any] | None,
     sampling_params: SamplingParams,
 ) -> dict:
+    reasoning_effort = normalize_reasoning_effort(
+        model, sampling_params.reasoning_effort
+    )
     system_message, messages = prompt.to_gemini()
 
     # For Gemini 3, inject dummy signatures when missing for function calls
@@ -65,83 +68,23 @@ async def _build_gemini_request(
 
     # Handle reasoning models (thinking)
     is_gemini_3 = _is_gemini_3_or_later(model.name)
-    is_gemini_3_flash = "flash" in model.name.lower()
-    if is_gemini_3:
-        # gemini3 MUST think
-        if not sampling_params.reasoning_effort:
-            if model.name in {
-                "gemini-3.5-flash",
-                "gemini-3.6-flash",
-                "gemini-3.7-flash",
-                "gemini-3.8-flash",
-                "gemini-4-argon",
-                "gemini-4-carbon",
-            }:
-                effort = "medium"
-            elif model.name in {"gemini-4-hydrogen", "gemini-4-neon"}:
-                effort = "high"
-            else:
-                maybe_warn("WARN_GEMINI3_NO_REASONING")
-                effort = "low"
-        else:
-            effort_key = named_reasoning_effort(sampling_params.reasoning_effort)
-            supports_xhigh = model.supports_xhigh
-            if effort_key == "max":
-                if supports_xhigh:
-                    maybe_warn("WARN_MAX_TO_XHIGH", model_name=model.name)
-                    effort_key = "xhigh"
-                else:
-                    maybe_warn("WARN_MAX_TO_HIGH", model_name=model.name)
-                    effort_key = "high"
-            elif effort_key == "xhigh" and not supports_xhigh:
-                maybe_warn("WARN_XHIGH_TO_HIGH", model_name=model.name)
-                effort_key = "high"
-            if supports_xhigh:
-                # Hydrogen supports low, medium, high, and xhigh (no minimal).
-                level_map = {
-                    "none": "low",
-                    "minimal": "low",
-                    "low": "low",
-                    "medium": "medium",
-                    "high": "high",
-                    "xhigh": "xhigh",
-                }
-            elif model.name in {"gemini-3.7-flash", "gemini-3.8-flash"}:
-                # These models support low, medium, and high. Map the library's
-                # lower settings to the least expensive supported level.
-                level_map = {
-                    "none": "low",
-                    "minimal": "low",
-                    "low": "low",
-                    "medium": "medium",
-                    "high": "high",
-                }
-            elif is_gemini_3_flash:
-                # Flash supports minimal, low, medium, high
-                level_map = {
-                    "none": "low",
-                    "minimal": "minimal",
-                    "low": "low",
-                    "medium": "medium",
-                    "high": "high",
-                }
-            else:
-                # Pro (3.1) supports low, medium, and high (no minimal)
-                level_map = {
-                    "none": "low",
-                    "minimal": "low",
-                    "low": "low",
-                    "medium": "medium",
-                    "high": "high",
-                }
-            effort = level_map[effort_key]
-        thinking_config = {"thinkingLevel": effort}
-        generation_config["thinkingConfig"] = thinking_config
+    if reasoning_effort == "default" and (
+        sampling_params.thinking_budget is None or is_gemini_3
+    ):
+        # Send no level or budget so the provider default applies. Gemini 2.5
+        # needs includeThoughts to return thoughts (as its budget path does);
+        # Gemini 3+ requests carry no thinkingConfig, matching explicit levels.
+        if model.reasoning_model and not is_gemini_3:
+            generation_config["thinkingConfig"] = {"includeThoughts": True}
+    elif is_gemini_3:
+        # Gemini 3+ accepts the normalized named level directly.
+        effort = named_reasoning_effort(reasoning_effort)
+        generation_config["thinkingConfig"] = {"thinkingLevel": effort}
 
     elif model.reasoning_model:
         if (
             sampling_params.thinking_budget is not None
-            and sampling_params.reasoning_effort is not None
+            and reasoning_effort != "default"
         ):
             maybe_warn("WARN_THINKING_BUDGET_AND_REASONING_EFFORT")
 
@@ -156,14 +99,8 @@ async def _build_gemini_request(
         elif sampling_params.thinking_budget == -1:
             # dynamic thinking
             thinking_config = {"includeThoughts": True, "thinkingBudget": -1}
-        elif sampling_params.reasoning_effort not in [None, "none"]:
-            effort_key = named_reasoning_effort(sampling_params.reasoning_effort)
-            if effort_key == "xhigh":
-                maybe_warn("WARN_XHIGH_TO_HIGH", model_name=model.name)
-                effort_key = "high"
-            elif effort_key == "max":
-                maybe_warn("WARN_MAX_TO_HIGH", model_name=model.name)
-                effort_key = "high"
+        elif reasoning_effort not in [None, "default", "none"]:
+            effort_key = named_reasoning_effort(reasoning_effort)
             level_map = {
                 "minimal": 256,
                 "low": 1024,
@@ -185,7 +122,7 @@ async def _build_gemini_request(
         generation_config["thinkingConfig"] = thinking_config
 
     else:
-        if sampling_params.reasoning_effort:
+        if reasoning_effort != "default":
             maybe_warn("WARN_REASONING_UNSUPPORTED", model_name=model.name)
 
     # Add tools if provided

@@ -55,7 +55,7 @@ def openai_request_to_sampling_params(
         params["max_new_tokens"] = req.max_completion_tokens
     elif req.max_tokens is not None:
         params["max_new_tokens"] = req.max_tokens
-    if req.reasoning_effort is not None:
+    if req.reasoning_effort != "default":
         params["reasoning_effort"] = req.reasoning_effort
     if req.verbosity is not None:
         params["verbosity"] = req.verbosity

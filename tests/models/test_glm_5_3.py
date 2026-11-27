@@ -36,8 +36,7 @@ def test_glm_5_3_registry_metadata() -> None:
     assert model.name == "z-ai/glm-5.3"
     assert model.provider == "openrouter"
     assert model.reasoning_model
-    assert model.supports_max_reasoning
-    assert model.omit_default_reasoning_effort
+    assert "max" in model.reasoning_efforts
 
 
 def test_glm_5_3_flash_registry_metadata() -> None:
@@ -48,8 +47,7 @@ def test_glm_5_3_flash_registry_metadata() -> None:
     assert model.supports_json
     assert model.supports_images
     assert model.reasoning_model
-    assert model.supports_max_reasoning
-    assert model.omit_default_reasoning_effort
+    assert "max" in model.reasoning_efforts
     assert model.input_cost == 0.15
     assert model.cached_input_cost == 0.03
     assert model.output_cost == 0.50

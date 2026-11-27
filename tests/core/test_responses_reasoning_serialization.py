@@ -251,9 +251,9 @@ def test_empty_summary_preserves_raw_payload():
     """
     Test that reasoning items with empty summary arrays still preserve raw_payload.
 
-    This is the actual case from o4-mini where summary comes back as [].
+    This is the actual case from o3 where summary comes back as [].
     """
-    # This is exactly what o4-mini returns
+    # This is exactly what o3 returns
     raw_reasoning = {
         "id": "rs_091826277aede4bb0069631f397cac819492d78c106323d242",
         "type": "reasoning",
@@ -291,7 +291,7 @@ def test_empty_summary_preserves_raw_payload():
 
 def test_conversation_with_empty_summary_reasoning():
     """Test full conversation flow with empty summary reasoning item."""
-    # Raw items as they come from o4-mini
+    # Raw items as they come from o3
     raw_reasoning = {
         "id": "rs_abc123",
         "type": "reasoning",

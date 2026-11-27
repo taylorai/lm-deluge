@@ -35,10 +35,10 @@ Use short names. Full list in `src/lm_deluge/models/`.
 | Short Name | Provider |
 |------------|----------|
 | `claude-4.5-opus`, `claude-4.5-sonnet`, `claude-4.5-haiku` | Anthropic |
-| `gpt-4.1-mini`, `gpt-4-turbo`, `o1`, `o3-mini` | OpenAI |
+| `gpt-4.1-mini`, `gpt-4-turbo`, `o1`, `o3` | OpenAI |
 | `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` | Google |
 
-OpenAI reasoning models accept suffix: `o3-mini-high` (sets reasoning effort).
+OpenAI reasoning models accept suffix: `o3-high` (sets reasoning effort).
 
 ## Conversation Building
 

@@ -92,7 +92,7 @@ def test_gemini_3_thinking_level_none():
 
 
 def test_gemini_3_default_thinking_level():
-    """Gemini 3 should default to low thinking level when reasoning_effort is None."""
+    """Gemini 3 should leave the thinking level to the provider by default."""
     model = APIModel.from_registry("gemini-3.1-pro-preview")
     convo = Conversation().user("Hello")
     request = asyncio.run(
@@ -103,9 +103,8 @@ def test_gemini_3_default_thinking_level():
             SamplingParams(reasoning_effort=None),
         )
     )
-    thinking_config = request["generationConfig"].get("thinkingConfig")
-    assert thinking_config is not None
-    assert thinking_config.get("thinkingLevel") == "low"
+    # No level is sent, so the provider default applies.
+    assert "thinkingConfig" not in request["generationConfig"]
 
 
 def test_gemini_25_still_uses_thinking_budget():
@@ -197,7 +196,7 @@ def test_gemini_3_flash_thinking_level_high():
 
 
 def test_gemini_35_flash_default_thinking_level():
-    """Gemini 3.5 Flash should default to thinkingLevel=medium."""
+    """Gemini 3.5 Flash should leave the thinking level to the provider."""
     model = APIModel.from_registry("gemini-3.5-flash")
     convo = Conversation().user("Hello")
     request = asyncio.run(
@@ -208,9 +207,8 @@ def test_gemini_35_flash_default_thinking_level():
             SamplingParams(reasoning_effort=None),
         )
     )
-    thinking_config = request["generationConfig"].get("thinkingConfig")
-    assert thinking_config is not None
-    assert thinking_config.get("thinkingLevel") == "medium"
+    # No level is sent, so the provider default applies.
+    assert "thinkingConfig" not in request["generationConfig"]
 
 
 def test_gemini_35_flash_thinking_level_minimal():
@@ -248,7 +246,7 @@ def test_gemini_35_flash_thinking_level_medium():
 
 
 def test_new_gemini_flash_defaults_and_sampling_params():
-    """New Gemini Flash models default to medium and reject sampling params."""
+    """New Gemini Flash models use provider defaults and reject sampling params."""
     convo = Conversation().user("Hello")
     for model_name in ("gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash"):
         model = APIModel.from_registry(model_name)
@@ -262,7 +260,7 @@ def test_new_gemini_flash_defaults_and_sampling_params():
         )
 
         generation_config = request["generationConfig"]
-        assert generation_config["thinkingConfig"]["thinkingLevel"] == "medium"
+        assert "thinkingConfig" not in generation_config
         assert "temperature" not in generation_config
         assert "topP" not in generation_config
 

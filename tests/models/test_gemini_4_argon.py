@@ -28,8 +28,8 @@ def test_gemini_4_registry():
     _check_registry(NEON, pricing=_assert_neon_pricing)
     for model_name in XHIGH_MODELS:
         for name in (model_name, f"{model_name}-vertex"):
-            assert APIModel.from_registry(name).supports_xhigh, name
-    assert not APIModel.from_registry("gemini-4-argon").supports_xhigh
+            assert "xhigh" in APIModel.from_registry(name).reasoning_efforts, name
+    assert "xhigh" not in APIModel.from_registry("gemini-4-argon").reasoning_efforts
 
 
 HYDROGEN = "gemini-4-hydrogen"
@@ -79,14 +79,13 @@ def _native_request(sampling_params, prompt=None, model_name="gemini-4-argon"):
     )
 
 
-def test_gemini_4_defaults_to_medium_without_sampling_params():
+def test_gemini_4_uses_provider_default_without_sampling_params():
     for model_name in GEMINI_4_MODELS:
         request = _native_request(
             SamplingParams(temperature=0.2, top_p=0.8), model_name=model_name
         )
         generation_config = request["generationConfig"]
-        assert generation_config["thinkingConfig"] == {"thinkingLevel": "medium"}
-        assert "thinkingBudget" not in generation_config["thinkingConfig"]
+        assert "thinkingConfig" not in generation_config
         assert "temperature" not in generation_config
         assert "topP" not in generation_config
 
@@ -101,7 +100,7 @@ def _check_xhigh_thinking_levels(model_name):
         SamplingParams(temperature=0.2, top_p=0.8), model_name=model_name
     )
     generation_config = request["generationConfig"]
-    assert generation_config["thinkingConfig"] == {"thinkingLevel": "high"}
+    assert "thinkingConfig" not in generation_config
     assert "temperature" not in generation_config
     assert "topP" not in generation_config
     # Hydrogen accepts low, medium, high, and xhigh; minimal is a 400.
@@ -195,7 +194,7 @@ def _check_vertex_url(model_name):
 
 if __name__ == "__main__":
     test_gemini_4_registry()
-    test_gemini_4_defaults_to_medium_without_sampling_params()
+    test_gemini_4_uses_provider_default_without_sampling_params()
     test_gemini_4_maps_unsupported_levels()
     test_gemini_4_hydrogen_thinking_levels()
     test_gemini_4_gets_thought_signature_and_media_resolution()

@@ -21,8 +21,7 @@ XAI_MODELS = {
         "input_cost": 2.0,
         "cached_input_cost": 0.5,
         "output_cost": 6.0,
-        "reasoning_model": True,
-        "supports_xhigh": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
     },
     "grok-4.6": {
         "id": "grok-4.6",
@@ -36,8 +35,7 @@ XAI_MODELS = {
         "input_cost": 2.0,
         "cached_input_cost": 0.5,
         "output_cost": 6.0,
-        "reasoning_model": True,
-        "supports_xhigh": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
     },
     "grok-4.5": {
         "id": "grok-4.5",
@@ -51,8 +49,7 @@ XAI_MODELS = {
         "input_cost": 2.0,
         "cached_input_cost": 0.3,
         "output_cost": 6.0,
-        "reasoning_model": True,
-        "supports_xhigh": True,
+        "reasoning_efforts": ["low", "medium", "high", "xhigh"],
     },
     "grok-4.3": {
         "id": "grok-4.3",
@@ -66,9 +63,7 @@ XAI_MODELS = {
         "input_cost": 1.25,
         "cached_input_cost": 0.2,
         "output_cost": 2.5,
-        "reasoning_model": True,
-        "supports_xhigh": True,
-        "supports_reasoning_none": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh"],
     },
     "grok-4.20-reasoning": {
         "id": "grok-4.20-reasoning",
@@ -82,7 +77,6 @@ XAI_MODELS = {
         "input_cost": 1.25,
         "cached_input_cost": 0.2,
         "output_cost": 2.5,
-        "reasoning_model": False,
     },
     "grok-4.20-non-reasoning": {
         "id": "grok-4.20-non-reasoning",
@@ -96,7 +90,6 @@ XAI_MODELS = {
         "input_cost": 1.25,
         "cached_input_cost": 0.2,
         "output_cost": 2.5,
-        "reasoning_model": False,
     },
     "grok-build-0.1": {
         "id": "grok-build-0.1",
@@ -110,7 +103,6 @@ XAI_MODELS = {
         "input_cost": 1.0,
         "cached_input_cost": 0.2,
         "output_cost": 2.0,
-        "reasoning_model": False,
     },
     "grok-4.1-fast-reasoning": {
         "id": "grok-4.1-fast-reasoning",
@@ -122,7 +114,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.2,
         "output_cost": 1.5,
-        "reasoning_model": False,
         "supports_images": True,
     },
     "grok-4.1-fast": {
@@ -135,7 +126,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.2,
         "output_cost": 1.5,
-        "reasoning_model": False,
         "supports_images": True,
     },
     "grok-code-fast-1": {
@@ -148,7 +138,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.2,
         "output_cost": 1.5,
-        "reasoning_model": False,
     },
     "grok-4-fast-reasoning": {
         "id": "grok-4-fast-reasoning",
@@ -160,7 +149,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.2,
         "output_cost": 0.5,
-        "reasoning_model": False,
         "supports_images": True,
     },
     "grok-4-fast-non-reasoning": {
@@ -173,7 +161,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.2,
         "output_cost": 0.5,
-        "reasoning_model": False,
         "supports_images": True,
     },
     "grok-4": {
@@ -186,7 +173,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 2.0,
         "output_cost": 8.0,
-        "reasoning_model": False,
     },
     "grok-3": {
         "id": "grok-3",
@@ -198,7 +184,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 2.0,
         "output_cost": 8.0,
-        "reasoning_model": False,
     },
     "grok-3-mini": {
         "id": "grok-3-mini",
@@ -210,6 +195,6 @@ XAI_MODELS = {
         "api_spec": "openai",
         "input_cost": 2.0,
         "output_cost": 8.0,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
 }

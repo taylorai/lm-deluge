@@ -8,8 +8,9 @@ import time
 import uuid
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from ..config import ReasoningEffortValue
 
 # ============================================================================
 # Request Models
@@ -63,9 +64,13 @@ class OpenAIChatCompletionsRequest(BaseModel):
     response_format: dict[str, Any] | None = None
 
     # Reasoning models
-    reasoning_effort: (
-        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
-    ) = None
+    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default"
+
+    @field_validator("reasoning_effort", mode="before")
+    @classmethod
+    def normalize_reasoning_default(cls, value):
+        return "default" if value is None else value
+
     verbosity: (
         Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
     ) = None

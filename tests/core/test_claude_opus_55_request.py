@@ -53,8 +53,8 @@ def test_opus_55_registered():
         assert model.reasoning_model
         assert model.supports_json
         assert model.supports_images
-        assert model.supports_xhigh
-        assert model.supports_max_reasoning
+        assert "xhigh" in model.reasoning_efforts
+        assert "max" in model.reasoning_efforts
         assert model.regions if model.provider == "bedrock" else True
 
     for alias in ("claude-opus-5-5", "claude-opus-5.5", "claude-5-5-opus"):
@@ -99,8 +99,8 @@ def test_opus_55_adaptive_thinking_with_binding_controls():
     assert drop_body["thinking"]["block_binding"] == {
         "prefix_mismatch_behavior": "drop_block"
     }
-    # lm-deluge pins effort explicitly; Opus 5.5's API default is medium.
-    assert drop_body["output_config"]["effort"] == "high"
+    # Leave Opus 5.5's provider effort default untouched.
+    assert "output_config" not in drop_body
 
 
 def test_opus_55_xhigh_passes_through():
@@ -112,7 +112,6 @@ def test_opus_55_xhigh_passes_through():
 def test_opus_55_rejects_disabling_thinking():
     model = APIModel.from_registry("claude-5.5-opus")
     for kwargs in (
-        {"reasoning_effort": "none"},
         {"thinking_budget": 0},
         {"global_effort": "none"},
     ):
@@ -147,7 +146,7 @@ def test_opus_55_rejects_forced_tool_choice():
 
 def test_opus_5_still_allows_disabling_thinking():
     model = APIModel.from_registry("claude-5-opus")
-    body, _ = _build_anthropic_request(model, _ctx(model.id, reasoning_effort="none"))
+    body, _ = _build_anthropic_request(model, _ctx(model.id, thinking_budget=0))
     assert body["thinking"] == {"type": "disabled"}
 
 
@@ -170,7 +169,7 @@ async def test_opus_55_bedrock_request():
 
         try:
             await _build_anthropic_bedrock_request(
-                model, _ctx(model_id, reasoning_effort="none")
+                model, _ctx(model_id, thinking_budget=0)
             )
             raise AssertionError("Expected reasoning_effort='none' to fail")
         except ValueError as exc:

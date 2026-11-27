@@ -45,10 +45,12 @@ def test_registry():
         assert model.output_cost == out
         assert model.reasoning_model and model.supports_responses
         assert model.supports_images and model.supports_verbosity
-        assert model.supports_xhigh and model.supports_max_reasoning
+        assert ("xhigh" in model.reasoning_efforts) and (
+            "max" in model.reasoning_efforts
+        )
         # Verified live: both reject reasoning effort 'none' (low..max only).
-        assert not model.supports_reasoning_none
-        assert not model.supports_minimal_reasoning
+        assert "none" not in model.reasoning_efforts
+        assert "minimal" not in model.reasoning_efforts
     assert APIModel.from_registry("gpt-6.2").id == "gpt-6.2-sol"
 
 

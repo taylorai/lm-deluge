@@ -144,25 +144,33 @@ When a model fails with certain unrecoverable errors, it gets automatically bloc
 | Rate Limited | 429 | Retry with cooldown (temporary) |
 | Server Error | 5xx | Retry (temporary) |
 
-This means if you have a deprecated model in your list (like `o1-mini`), it will fail once, get blocklisted, and all subsequent requests will automatically skip it.
+This means if a model in your list has been retired by its provider, it will fail once, get blocklisted, and all subsequent requests will automatically skip it.
 
 ```python
-# o1-mini is deprecated, gpt-4.1-mini works
+from lm_deluge.models import register_model
+
+# A custom registration pointing at a retired OpenAI model (returns 404)
+register_model(
+    id="retired-o1-mini",
+    name="o1-mini-2024-09-12",
+    api_base="https://api.openai.com/v1",
+    api_key_env_var="OPENAI_API_KEY",
+)
 client = LLMClient(
-    ["o1-mini", "gpt-4.1-mini"],
+    ["retired-o1-mini", "gpt-4.1-mini"],
     model_weights=[0.9, 0.1],  # Even heavily weighted...
 )
 
-# First request: tries o1-mini, fails with 404, blocklists it, falls back to gpt-4.1-mini
+# First request: tries retired-o1-mini, fails with 404, blocklists it, falls back to gpt-4.1-mini
 response = await client.start(conv)
 print(f"Used: {response.model_internal}")  # "gpt-4.1-mini"
 
-# Second request: skips o1-mini entirely (blocklisted)
+# Second request: skips retired-o1-mini entirely (blocklisted)
 response = await client.start(conv)
 print(f"Used: {response.model_internal}")  # "gpt-4.1-mini"
 
 # Check what's blocklisted
-print(client._blocklisted_models)  # {"o1-mini"}
+print(client._blocklisted_models)  # {"retired-o1-mini"}
 ```
 
 ## Agent Loops with Stickiness

@@ -68,11 +68,10 @@ def test_muse_models_replace_retired_llama_api_models():
         assert model.supports_images
         assert model.supports_responses
         assert model.reasoning_model
-        assert model.supports_minimal_reasoning
-        assert model.supports_xhigh
-        assert not model.supports_reasoning_none
+        assert "minimal" in model.reasoning_efforts
+        assert "xhigh" in model.reasoning_efforts
+        assert "none" not in model.reasoning_efforts
         assert model.omit_default_sampling_params
-        assert model.omit_default_reasoning_effort
         assert model.stateless_responses
         assert model.requires_stateless_responses
         assert model.input_cost is None
@@ -179,7 +178,7 @@ async def test_muse_responses_request_is_stateless_and_keeps_system_messages():
     assert request.request_json["max_output_tokens"] == 321
     assert "temperature" not in request.request_json
     assert "top_p" not in request.request_json
-    assert "reasoning" not in request.request_json
+    assert request.request_json["reasoning"] == {"summary": "auto"}
     assert request.request_json["input"][0] == {
         "role": "system",
         "content": [{"type": "input_text", "text": "Be concise."}],

@@ -13,7 +13,7 @@ from lm_deluge.util.schema import (
 from lm_deluge.warnings import maybe_warn
 
 from ..config import named_reasoning_effort
-from ..models import APIModel
+from ..models import APIModel, normalize_reasoning_effort
 from ..prompt import Conversation
 from .anthropic_utils import (
     is_anthropic_thinking_prefix_mismatch,
@@ -153,6 +153,17 @@ def _removes_manual_thinking_budget(model: APIModel) -> bool:
     )
 
 
+def _thinks_by_default(model: APIModel) -> bool:
+    """Models whose API default enables thinking without a caller override."""
+    return (
+        _is_claude_fable(model)
+        or _is_claude_5_opus(model)
+        or _is_claude_5_5_opus(model)
+        or _is_claude_5_sonnet_family(model)
+        or _is_claude_5_5_haiku(model)
+    )
+
+
 def _adaptive_thinking_config(model: APIModel) -> dict:
     thinking_config: dict = {"type": "adaptive"}
     # Prefer summarized display on models where that shape is known to be
@@ -170,7 +181,10 @@ def _supports_ga_effort(model: APIModel) -> bool:
     return _is_claude_46_or_newer(model) or model.id == "claude-4.5-opus"
 
 
-def _anthropic_effort(effort: str | None, model: APIModel | None = None) -> str | None:
+def _anthropic_output_effort(
+    effort: str | None, model: APIModel | None = None
+) -> str | None:
+    """Map the independent global_effort/verbosity output-control parameter."""
     if effort is None:
         return None
     if effort == "minimal":
@@ -178,7 +192,7 @@ def _anthropic_effort(effort: str | None, model: APIModel | None = None) -> str 
     if effort == "xhigh":
         # xhigh is a real Anthropic effort value on 4.7+; older models
         # don't accept it, so we map it to "max" there.
-        if model is not None and (_is_claude_47(model) or model.supports_xhigh):
+        if model is not None and ("xhigh" in model.reasoning_efforts):
             return "xhigh"
         return "max"
     if effort in {"low", "medium", "high", "max"}:
@@ -375,13 +389,32 @@ def apply_anthropic_reasoning_config(
 ) -> None:
     """Apply output-effort and extended-thinking settings to a Messages-format
     request body (in place). Shared by the direct Anthropic and Bedrock request
-    builders so both routes forward the same reasoning arguments.
+    builders, which supply a normalized context, so both routes forward the
+    same reasoning arguments.
     """
     sampling_params = context.sampling_params
 
+    if model.provider == "deepseek" and model.reasoning_model:
+        # DeepSeek's Anthropic-format API thinks by default, takes effort via
+        # output_config, and toggles thinking with enabled/disabled (no budgets).
+        effort = sampling_params.reasoning_effort
+        if effort == "none":
+            request_json["thinking"] = {"type": "disabled"}
+        elif effort != "default":
+            request_json["output_config"] = {"effort": named_reasoning_effort(effort)}
+        return
+
     requested_output_effort = _requested_output_effort(sampling_params)
-    default_output_effort = "high" if _supports_ga_effort(model) else None
-    effort = _anthropic_effort(
+    default_output_effort = (
+        "high"
+        if _supports_ga_effort(model)
+        and (
+            sampling_params.reasoning_effort != "default"
+            or sampling_params.thinking_budget is not None
+        )
+        else None
+    )
+    effort = _anthropic_output_effort(
         requested_output_effort or default_output_effort, model=model
     )
     if _supports_ga_effort(model) and effort is not None:
@@ -393,12 +426,18 @@ def apply_anthropic_reasoning_config(
     if model.reasoning_model:
         if (
             sampling_params.thinking_budget is not None
-            and sampling_params.reasoning_effort is not None
+            and sampling_params.reasoning_effort != "default"
         ):
             maybe_warn("WARN_THINKING_BUDGET_AND_REASONING_EFFORT")
 
         # Claude 4.6+ models support adaptive thinking mode.
-        if _is_claude_46_or_newer(model) and sampling_params.thinking_budget is None:
+        if (
+            sampling_params.reasoning_effort == "default"
+            and sampling_params.thinking_budget is None
+        ):
+            if _thinks_by_default(model):
+                request_json["thinking"] = _adaptive_thinking_config(model)
+        elif _is_claude_46_or_newer(model) and sampling_params.thinking_budget is None:
             if sampling_params.reasoning_effort == "none":
                 # Opus 4.7/4.8 default thinking off, so omission disables it.
                 # Models with always-on thinking are rejected by the Fable
@@ -408,11 +447,8 @@ def apply_anthropic_reasoning_config(
             else:
                 request_json["thinking"] = _adaptive_thinking_config(model)
                 # Map reasoning_effort to output_config.effort for newer Claude models.
-                if sampling_params.reasoning_effort is not None:
-                    mapped = _anthropic_effort(
-                        named_reasoning_effort(sampling_params.reasoning_effort),
-                        model=model,
-                    )
+                if sampling_params.reasoning_effort != "default":
+                    mapped = named_reasoning_effort(sampling_params.reasoning_effort)
                     if mapped is not None:
                         if "output_config" not in request_json:
                             request_json["output_config"] = {}
@@ -434,13 +470,13 @@ def apply_anthropic_reasoning_config(
             elif budget < 32768:
                 translated_effort = "high"
             else:
-                translated_effort = (
-                    "xhigh" if _is_claude_47(model) or model.supports_xhigh else "max"
+                translated_effort = named_reasoning_effort(
+                    normalize_reasoning_effort(model, "xhigh")
                 )
             maybe_warn("WARN_CLAUDE_47_BUDGET_TOKENS_REMOVED", effort=translated_effort)
             if translated_effort != "none":
                 request_json["thinking"] = _adaptive_thinking_config(model)
-                mapped = _anthropic_effort(translated_effort, model=model)
+                mapped = translated_effort
                 if mapped is not None:
                     if "output_config" not in request_json:
                         request_json["output_config"] = {}
@@ -470,14 +506,8 @@ def apply_anthropic_reasoning_config(
                 request_json["thinking"] = {"type": "disabled"}
                 if "kimi" in model.id and "thinking" in model.id:
                     maybe_warn("WARN_KIMI_THINKING_NO_REASONING")
-        elif sampling_params.reasoning_effort is not None:
+        elif sampling_params.reasoning_effort != "default":
             effort = named_reasoning_effort(sampling_params.reasoning_effort)
-            if effort == "xhigh":
-                maybe_warn("WARN_XHIGH_TO_HIGH", model_name=context.model_name)
-                effort = "high"
-            elif effort == "max":
-                maybe_warn("WARN_MAX_TO_HIGH", model_name=context.model_name)
-                effort = "high"
             # translate reasoning effort of low, medium, high to budget tokens
             budget = {
                 "none": 0,
@@ -502,16 +532,14 @@ def apply_anthropic_reasoning_config(
                 request_json["thinking"] = {"type": "disabled"}
                 if "kimi" in model.id and "thinking" in model.id:
                     maybe_warn("WARN_KIMI_THINKING_NO_REASONING")
-        else:
-            if not _is_claude_47(model):
-                request_json["thinking"] = {"type": "disabled"}
-            if "kimi" in model.id and "thinking" in model.id:
-                maybe_warn("WARN_KIMI_THINKING_NO_REASONING")
 
     else:
-        if not _is_claude_47(model):
+        if (
+            sampling_params.reasoning_effort != "default"
+            or sampling_params.thinking_budget is not None
+        ) and not _is_claude_47(model):
             request_json["thinking"] = {"type": "disabled"}
-        if sampling_params.reasoning_effort:
+        if sampling_params.reasoning_effort != "default":
             print("ignoring reasoning_effort for non-reasoning model")
 
 
@@ -519,6 +547,12 @@ def _build_anthropic_request(
     model: APIModel,
     context: RequestContext,
 ):
+    if model.reasoning_model:
+        sampling = context.sampling_params
+        effort = normalize_reasoning_effort(model, sampling.reasoning_effort)
+        context = context.copy(
+            sampling_params=sampling.model_copy(update={"reasoning_effort": effort})
+        )
     prompt = context.prompt
     cache_pattern = context.cache
     tools = context.tools

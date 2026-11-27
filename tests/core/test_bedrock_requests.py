@@ -356,8 +356,8 @@ def test_bedrock_claude_opus_5_registered():
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
 
     global_model = APIModel.from_registry("claude-5-opus-bedrock-global")
     assert global_model.name == "global.anthropic.claude-opus-5"
@@ -369,8 +369,8 @@ def test_bedrock_claude_opus_5_registered():
     assert global_model.reasoning_model
     assert global_model.supports_json
     assert global_model.supports_images
-    assert global_model.supports_xhigh
-    assert global_model.supports_max_reasoning
+    assert "xhigh" in global_model.reasoning_efforts
+    assert "max" in global_model.reasoning_efforts
 
 
 def test_bedrock_claude_opus_5_reasoning_policy():
@@ -391,13 +391,13 @@ def test_bedrock_claude_opus_5_reasoning_policy():
         "type": "adaptive",
         "display": "summarized",
     }
-    assert default_body["output_config"]["effort"] == "high"
+    assert "output_config" not in default_body
 
     disabled_context = RequestContext(
         task_id=1,
         model_name=model.id,
         prompt=_make_prompt(),
-        sampling_params=SamplingParams(reasoning_effort="none"),
+        sampling_params=SamplingParams(thinking_budget=0),
     )
     disabled_body, _, _, _, _ = asyncio.run(
         _build_anthropic_bedrock_request(model, disabled_context)
@@ -410,7 +410,7 @@ def test_bedrock_claude_opus_5_reasoning_policy():
         model_name=model.id,
         prompt=_make_prompt(),
         sampling_params=SamplingParams(
-            reasoning_effort="none",
+            thinking_budget=0,
             global_effort="max",
         ),
     )
@@ -467,8 +467,8 @@ def test_bedrock_claude_fable_51_registered():
     assert model.cache_write_cost == 12.5
     assert model.output_cost == 50.0
     assert model.reasoning_model
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
     assert model.supports_json
     assert model.supports_images
     for alias in (
@@ -510,8 +510,8 @@ def test_bedrock_claude_fable_52_registered():
     assert model.cache_write_cost == 10.0
     assert model.output_cost == 40.0
     assert model.reasoning_model
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
     assert model.supports_json
     assert model.supports_images
     for alias in (

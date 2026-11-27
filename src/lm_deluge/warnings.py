@@ -3,6 +3,7 @@ import os
 import warnings
 
 WARNINGS: dict[str, str] = {
+    "WARN_REASONING_EFFORT_NORMALIZED": "Reasoning effort {effort} not supported by model {model_name}, using {replacement}.",
     "WARN_JSON_MODE_UNSUPPORTED": "JSON mode requested for {model_name} but response_format parameter not supported.",
     "WARN_ANTHROPIC_JSON_MODE_UNSUPPORTED": "Anthropic does not support basic json_mode without a schema. Use output_schema parameter for structured JSON outputs.",
     "WARN_REASONING_UNSUPPORTED": "Ignoring reasoning_effort param for non-reasoning model: {model_name}.",
@@ -11,13 +12,6 @@ WARNINGS: dict[str, str] = {
     "WARN_VERBOSITY_NORMALIZED": "Verbosity value '{verbosity}' is not supported by {model_name}. Using '{mapped_verbosity}' instead.",
     "WARN_CACHING_UNSUPPORTED": "Cache parameter '{cache_param}' is not supported, ignoring for {model_name}.",
     "WARN_LOGPROBS_UNSUPPORTED": "Ignoring logprobs param for non-logprobs model: {model_name}",
-    "WARN_MINIMAL_TO_LOW": "'minimal' reasoning effort only allowed for gpt-5 models. Setting to 'low' for {model_name}.",
-    "WARN_MINIMAL_TO_NONE": "'minimal' reasoning effort is not supported for {model_name}. Converting to 'none'.",
-    "WARN_XHIGH_TO_HIGH": "'xhigh' reasoning effort is not supported for {model_name}. Using 'high'.",
-    "WARN_MAX_TO_XHIGH": "'max' reasoning effort is not supported for {model_name}. Using 'xhigh'.",
-    "WARN_MAX_TO_XHIGH_CHAT": "'max' reasoning effort is only supported on the Responses API for {model_name}. Using 'xhigh'.",
-    "WARN_MAX_TO_HIGH": "'max' reasoning effort is not supported for {model_name}. Using 'high'.",
-    "WARN_NONE_TO_LOW": "'none' reasoning effort is not supported for {model_name}. Using 'low'.",
     "WARN_MEDIA_RESOLUTION_UNSUPPORTED": "media_resolution parameter is only supported for Gemini 3 models, ignoring for {model_name}.",
     "WARN_GEMINI3_MISSING_SIGNATURE": "Gemini 3 thought signature missing in {part_type}, injecting dummy signature 'context_engineering_is_the_way_to_go' to avoid API error.",
     "WARN_GEMINI3_NO_REASONING": "Gemini 3 requires reasoning (thinkingConfig). Setting thinkingConfig to low.",
@@ -33,11 +27,16 @@ WARNINGS: dict[str, str] = {
 
 
 def maybe_warn(warning: str, **kwargs):
-    if os.getenv(warning):
+    once_key = warning
+    if warning == "WARN_REASONING_EFFORT_NORMALIZED":
+        once_key += (
+            f":{kwargs['model_name']}:{kwargs['effort']}:{kwargs['replacement']}"
+        )
+    if os.getenv(warning) or os.getenv(once_key):
         pass
     else:
         warnings.warn(WARNINGS[warning].format(**kwargs))
-        os.environ[warning] = "1"
+        os.environ[once_key] = "1"
 
 
 def deprecated(replacement: str):

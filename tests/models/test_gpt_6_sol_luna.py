@@ -66,9 +66,9 @@ def test_gpt_6_sol_luna_registry() -> None:
         assert model.supports_responses
         assert model.supports_images
         assert model.reasoning_model
-        assert model.supports_xhigh
-        assert model.supports_max_reasoning
-        assert model.supports_reasoning_none
+        assert "xhigh" in model.reasoning_efforts
+        assert "max" in model.reasoning_efforts
+        assert "none" in model.reasoning_efforts
         assert model.supports_verbosity
         if provider == "bedrock":
             assert model.omit_default_sampling_params

@@ -49,7 +49,7 @@ from ..api_requests.base import APIResponse
 from ..api_requests.context import RequestContext, ThinkingPrefixMismatchBehavior
 from ..api_requests.message_threads import MessageThread
 from ..api_requests.streaming import TextDeltaCallback, TextDeltaEvent
-from ..config import ReasoningEffortValue, SamplingParams
+from ..config import ReasoningEffort, ReasoningEffortValue, SamplingParams
 from ..models import APIModel, register_model, registry
 from ..models.tinker import TINKER_API_BASE, TINKER_API_KEY_ENV_VAR
 from ..tracker import StatusTracker
@@ -168,7 +168,7 @@ class _LLMClient(BaseModel):
     top_p: float = 1.0
     json_mode: bool = False
     max_new_tokens: int = 512
-    reasoning_effort: ReasoningEffortValue | None = None
+    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default"
     global_effort: Literal[
         "low", "medium", "high", "xhigh", "minimal", "none", "max", None
     ] = None
@@ -270,16 +270,16 @@ class _LLMClient(BaseModel):
 
     def _update_models(self, models: list[str]) -> None:
         normalized, per_model_efforts = self._normalize_model_names(models)
-        if self.reasoning_effort is None:
-            unique_efforts: set[
-                Literal["low", "medium", "high", "xhigh", "minimal", "none", "max"]
-            ] = {eff for eff in per_model_efforts if eff is not None}
-            if len(normalized) == 1 and per_model_efforts[0] is not None:
+        if self.reasoning_effort == "default":
+            unique_efforts: set[ReasoningEffort | Literal["default"]] = {
+                eff for eff in per_model_efforts if eff != "default"
+            }
+            if len(normalized) == 1 and per_model_efforts[0] != "default":
                 self.reasoning_effort = per_model_efforts[0]
             elif (
                 len(unique_efforts) == 1
                 and len(unique_efforts) != 0
-                and None not in per_model_efforts
+                and "default" not in per_model_efforts
             ):
                 self.reasoning_effort = next(iter(unique_efforts))
         fallbacks = [m for m in self.fallback_models if m not in normalized]
@@ -301,14 +301,10 @@ class _LLMClient(BaseModel):
         self, models: list[str]
     ) -> tuple[
         list[str],
-        list[
-            Literal["low", "medium", "high", "xhigh", "minimal", "none", "max"] | None
-        ],
+        list[ReasoningEffort | Literal["default"]],
     ]:
         normalized: list[str] = []
-        efforts: list[
-            Literal["low", "medium", "high", "xhigh", "minimal", "none", "max"] | None
-        ] = []
+        efforts: list[ReasoningEffort | Literal["default"]] = []
 
         for name in models:
             base_name = self.__class__._preprocess_model_name(name)
@@ -322,13 +318,12 @@ class _LLMClient(BaseModel):
 
     def _align_sampling_params(
         self,
-        per_model_efforts: list[
-            Literal["low", "medium", "high", "xhigh", "minimal", "none", "max"] | None
-        ],
+        per_model_efforts: list[ReasoningEffort | Literal["default"]],
     ) -> None:
         if len(per_model_efforts) < len(self.model_names):
-            per_model_efforts = per_model_efforts + [None] * (
-                len(self.model_names) - len(per_model_efforts)
+            per_model_efforts = per_model_efforts.copy()
+            per_model_efforts.extend(
+                "default" for _ in range(len(self.model_names) - len(per_model_efforts))
             )
 
         if not self.model_names:
@@ -366,12 +361,12 @@ class _LLMClient(BaseModel):
                 base_param.model_copy(deep=True) for _ in self.model_names
             ]
 
-        if self.reasoning_effort is not None:
+        if self.reasoning_effort != "default":
             for sp in self.sampling_params:
                 sp.reasoning_effort = self.reasoning_effort
         else:
             for sp, effort in zip(self.sampling_params, per_model_efforts):
-                if effort is not None:
+                if effort != "default":
                     sp.reasoning_effort = effort
 
     def _reset_model_weights(self) -> None:
@@ -433,14 +428,17 @@ class _LLMClient(BaseModel):
                     supports_json=False,  # Tinker ignores response_format
                     # Effort support depends on the checkpoint's base model
                     # (Inkling: named or float; Qwen: bool only), so only
-                    # send it when the caller asks and keep their temperature.
-                    reasoning_model=True,
-                    omit_default_reasoning_effort=True,
+                    # send it only when the caller asks.
+                    reasoning_efforts=(
+                        "none",
+                        "minimal",
+                        "low",
+                        "medium",
+                        "high",
+                        "xhigh",
+                        "numeric",
+                    ),
                     omit_default_sampling_params=True,
-                    supports_reasoning_none=True,
-                    supports_minimal_reasoning=True,
-                    supports_xhigh=True,
-                    supports_float_reasoning_effort=True,
                     supports_logprobs=False,
                     supports_responses=False,
                     input_cost=0,  # Unknown costs for arbitrary tinker models
@@ -520,6 +518,9 @@ class _LLMClient(BaseModel):
         if not isinstance(data, dict):
             return data
 
+        if data.get("reasoning_effort") is None:
+            data["reasoning_effort"] = "default"
+
         verbosity_present = "verbosity" in data
         global_effort_present = "global_effort" in data
         verbosity = data.get("verbosity")
@@ -550,7 +551,10 @@ class _LLMClient(BaseModel):
 
             # Then handle reasoning effort suffix (e.g., "gpt-5-high")
             model_name, effort = cls._strip_reasoning_suffix_if_registered(model_name)
-            if effort and data.get("reasoning_effort") is None:
+            if effort != "default" and data.get("reasoning_effort") in (
+                None,
+                "default",
+            ):
                 data["reasoning_effort"] = effort
 
             data["model_names"] = [model_name]
@@ -610,7 +614,7 @@ class _LLMClient(BaseModel):
                     max_new_tokens=data.get("max_new_tokens", 512),
                     global_effort=data.get("global_effort", None),
                     verbosity=data.get("verbosity", None),
-                    reasoning_effort=data.get("reasoning_effort", None),
+                    reasoning_effort=data.get("reasoning_effort", "default"),
                     thinking_budget=data.get("thinking_budget", None),
                     task_budget=data.get("task_budget", None),
                     logprobs=data.get("logprobs", False),
@@ -625,19 +629,20 @@ class _LLMClient(BaseModel):
     def _strip_reasoning_suffix_if_registered(
         cls, model_name: str
     ) -> tuple[
-        str, Literal["low", "medium", "high", "xhigh", "minimal", "none", "max"] | None
+        str,
+        ReasoningEffort | Literal["default"],
     ]:
         """Remove reasoning suffix only when the trimmed model already exists."""
         # Canonical model ids can themselves end in an effort-like suffix
-        # (notably gpt-5.1-codex-max). Exact registry matches always win.
+        # (e.g. an id ending in "-max"). Exact registry matches always win.
         if model_name in registry:
-            return model_name, None
+            return model_name, "default"
         for suffix, effort in cls._REASONING_SUFFIXES.items():
             if model_name.endswith(suffix) and len(model_name) > len(suffix):
                 candidate = model_name[: -len(suffix)]
                 if candidate in registry:
                     return candidate, effort
-        return model_name, None
+        return model_name, "default"
 
     @model_validator(mode="after")
     def validate_client(self) -> _LLMClient:
@@ -2228,7 +2233,7 @@ def LLMClient(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 512,
-    reasoning_effort: ReasoningEffortValue | None = None,
+    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
     global_effort: Literal[
         "low", "medium", "high", "xhigh", "minimal", "none", "max", None
     ] = None,
@@ -2270,7 +2275,7 @@ def LLMClient(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 512,
-    reasoning_effort: ReasoningEffortValue | None = None,
+    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
     global_effort: Literal[
         "low", "medium", "high", "xhigh", "minimal", "none", "max", None
     ] = None,
@@ -2311,7 +2316,7 @@ def LLMClient(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 512,
-    reasoning_effort: ReasoningEffortValue | None = None,
+    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
     global_effort: Literal[
         "low", "medium", "high", "xhigh", "minimal", "none", "max", None
     ] = None,

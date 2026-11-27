@@ -15,7 +15,7 @@ from lm_deluge.tool import MCPServer, Tool
 from lm_deluge.usage import Usage
 from lm_deluge.warnings import maybe_warn
 
-from ..models import APIModel
+from ..models import APIModel, normalize_reasoning_effort
 from .anthropic import (
     _apply_thinking_binding_controls,
     _is_claude_47,
@@ -116,6 +116,12 @@ async def _build_anthropic_bedrock_request(
     model: APIModel,
     context: RequestContext,
 ):
+    if model.reasoning_model:
+        sampling = context.sampling_params
+        effort = normalize_reasoning_effort(model, sampling.reasoning_effort)
+        context = context.copy(
+            sampling_params=sampling.model_copy(update={"reasoning_effort": effort})
+        )
     prompt = context.prompt
     cache_pattern = context.cache
     tools = context.tools

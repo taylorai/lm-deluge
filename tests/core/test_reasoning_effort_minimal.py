@@ -40,7 +40,7 @@ def test_client_allows_standard_values():
 def test_client_allows_none_type():
     """Test that LLMClient accepts None as a valid reasoning_effort."""
     client = LLMClient("gpt-5", reasoning_effort=None)
-    assert client.reasoning_effort is None
+    assert client.reasoning_effort == "default"
 
 
 def test_sampling_params_aliases_verbosity_to_global_effort():

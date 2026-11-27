@@ -11,6 +11,17 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 from lm_deluge import Conversation, LLMClient
+from lm_deluge.models import register_model
+
+# A registered model whose upstream endpoint is retired (o1-mini returns 404),
+# so requests to it fail and trigger fallback/blocklisting.
+RETIRED = "retired-o1-mini"
+register_model(
+    id=RETIRED,
+    name="o1-mini-2024-09-12",
+    api_base="https://api.openai.com/v1",
+    api_key_env_var="OPENAI_API_KEY",
+)
 
 
 async def test_multi_turn_stickiness():
@@ -94,9 +105,9 @@ async def test_fallback_on_deprecated_model():
     """Test that a deprecated/invalid model falls back to working one."""
     print("\n=== Test: Fallback on deprecated model ===")
 
-    # o1-mini is deprecated, should fail and fall back to gpt-4.1-mini
+    # The retired model should fail and fall back to gpt-4.1-mini
     client = LLMClient(
-        ["o1-mini", "gpt-4.1-mini"],
+        [RETIRED, "gpt-4.1-mini"],
         model_weights=[0.99, 0.01],  # Heavily favor the broken model
         max_new_tokens=50,
         max_attempts=3,
@@ -104,8 +115,8 @@ async def test_fallback_on_deprecated_model():
 
     conv = Conversation().user("Say 'fallback worked' and nothing else.")
 
-    # Even though o1-mini is heavily weighted, it should fail and fall back
-    response = await client.start(conv, prefer_model="o1-mini")
+    # Even though the retired model is heavily weighted, it should fail and fall back
+    response = await client.start(conv, prefer_model=RETIRED)
 
     print(f"Final model used: {response.model_internal}")
     print(f"Response: {response.completion}")
@@ -115,7 +126,7 @@ async def test_fallback_on_deprecated_model():
     # Should have fallen back to gpt-4.1-mini
     if response.is_error:
         print(f"⚠ Request failed even after fallback: {response.error_message}")
-        # Check if o1-mini was blocklisted
+        # Check if the retired model was blocklisted
         print(f"Blocklisted models: {client._blocklisted_models}")
     else:
         assert response.model_internal == "gpt-4.1-mini", (
@@ -218,35 +229,35 @@ async def test_blocklisting_persists():
     """Test that a blocklisted model stays blocklisted for subsequent requests."""
     print("\n=== Test: Blocklisting persists across requests ===")
 
-    # Use a model that will fail (o1-mini is deprecated)
+    # Use a model that will fail (retired upstream)
     client = LLMClient(
-        ["o1-mini", "gpt-4.1-mini"],
+        [RETIRED, "gpt-4.1-mini"],
         model_weights=[0.5, 0.5],
         max_new_tokens=50,
         max_attempts=2,
     )
 
-    # First request - should fail on o1-mini and potentially blocklist it
+    # First request - should fail on the retired model and potentially blocklist it
     conv = Conversation().user("Say 'test'")
-    response1 = await client.start(conv, prefer_model="o1-mini")
+    response1 = await client.start(conv, prefer_model=RETIRED)
 
     print(f"Request 1 - Model: {response1.model_internal}, Error: {response1.is_error}")
     print(f"Blocklisted after request 1: {client._blocklisted_models}")
 
-    # Second request - if o1-mini was blocklisted, should go straight to gpt-4.1-mini
+    # Second request - if the retired model was blocklisted, should go straight to gpt-4.1-mini
     response2 = await client.start(conv)
 
     print(f"Request 2 - Model: {response2.model_internal}, Error: {response2.is_error}")
 
-    if "o1-mini" in client._blocklisted_models:
-        # o1-mini should never be selected again
+    if RETIRED in client._blocklisted_models:
+        # The retired model should never be selected again
         assert response2.model_internal == "gpt-4.1-mini", (
             f"Blocklisted model was used: {response2.model_internal}"
         )
         print("✓ Blocklisted model was not used in subsequent request")
     else:
         print(
-            "⚠ o1-mini was not blocklisted (may have succeeded or error wasn't auth-related)"
+            "⚠ The retired model was not blocklisted (may have succeeded or error wasn't auth-related)"
         )
 
     client.close()

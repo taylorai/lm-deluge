@@ -41,9 +41,9 @@ def test_gpt_6_astra_registry() -> None:
     assert model.supports_json
     assert model.supports_images
     assert model.reasoning_model
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
-    assert not model.supports_reasoning_none
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
+    assert "none" not in model.reasoning_efforts
     assert model.supports_verbosity
     assert model.input_cost == 10.0
     assert model.cached_input_cost == 1.0

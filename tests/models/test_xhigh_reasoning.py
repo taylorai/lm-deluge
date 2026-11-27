@@ -1,33 +1,34 @@
-"""Test xhigh reasoning effort for gpt-5.2 and gpt-5.1-codex-max models."""
+"""Test xhigh reasoning effort for gpt-5.2 and gpt-5-mini models."""
 
 import asyncio
 import os
-
 
 import lm_deluge
 from lm_deluge.models import APIModel
 
 
 def test_gpt_5_2_supports_xhigh():
-    """Test that gpt-5.2 has supports_xhigh flag."""
+    """Test that gpt-5.2 supports xhigh reasoning."""
     model = APIModel.from_registry("gpt-5.2")
-    assert model.supports_xhigh, "gpt-5.2 should support xhigh"
-    print("✅ gpt-5.2 has supports_xhigh=True")
+    assert "xhigh" in model.reasoning_efforts, "gpt-5.2 should support xhigh"
+    print("✅ gpt-5.2 supports xhigh reasoning")
 
 
 def test_gpt_5_1_codex_max_supports_xhigh():
-    """Test that gpt-5.1-codex-max has supports_xhigh flag."""
-    model = APIModel.from_registry("gpt-5.1-codex-max")
-    assert model.supports_xhigh, "gpt-5.1-codex-max should support xhigh"
-    print("✅ gpt-5.1-codex-max has supports_xhigh=True")
+    """Test that gpt-5.2 replaces the retired xhigh-capable model."""
+    model = APIModel.from_registry("gpt-5.2")
+    assert "xhigh" in model.reasoning_efforts, "gpt-5.2 should support xhigh"
+    print("✅ gpt-5.2 supports xhigh reasoning")
 
 
 def test_other_models_no_xhigh():
-    """Test that other models don't have supports_xhigh flag."""
-    for model_name in ["gpt-5.1", "gpt-5", "o3", "o4-mini"]:
+    """Test that other models don't support xhigh reasoning."""
+    for model_name in ["gpt-5.1", "gpt-5", "gpt-5-mini"]:
         model = APIModel.from_registry(model_name)
-        assert not model.supports_xhigh, f"{model_name} should not support xhigh"
-    print("✅ Other models correctly have supports_xhigh=False")
+        assert "xhigh" not in model.reasoning_efforts, (
+            f"{model_name} should not support xhigh"
+        )
+    print("✅ Other models correctly lack xhigh reasoning support")
 
 
 def test_xhigh_suffix_parsing():
@@ -43,16 +44,14 @@ def test_xhigh_suffix_parsing():
 
 
 def test_xhigh_suffix_codex_max():
-    """Test that -xhigh suffix works with gpt-5.1-codex-max."""
-    client = lm_deluge.LLMClient("gpt-5.1-codex-max-xhigh", use_responses_api=True)
+    """Test that -xhigh suffix works with gpt-5.2."""
+    client = lm_deluge.LLMClient("gpt-5.2-xhigh", use_responses_api=True)
 
-    assert client.models == ["gpt-5.1-codex-max"], (
-        f"Expected ['gpt-5.1-codex-max'], got {client.models}"
-    )
+    assert client.models == ["gpt-5.2"], f"Expected ['gpt-5.2'], got {client.models}"
     assert client.reasoning_effort == "xhigh", (
         f"Expected 'xhigh', got {client.reasoning_effort}"
     )
-    print("✅ -xhigh suffix correctly parsed for gpt-5.1-codex-max")
+    print("✅ -xhigh suffix correctly parsed for gpt-5.2")
 
 
 async def test_gpt_5_2_xhigh_live():
@@ -77,13 +76,13 @@ async def test_gpt_5_2_xhigh_live():
 
 
 async def test_gpt_5_1_codex_max_xhigh_live():
-    """Live network test for gpt-5.1-codex-max with xhigh reasoning effort."""
+    """Live network test for gpt-5.2 with xhigh reasoning effort."""
     if not os.getenv("OPENAI_API_KEY"):
         print("⏭️ OPENAI_API_KEY not set, skipping live test")
         return
 
     client = lm_deluge.LLMClient(
-        "gpt-5.1-codex-max", reasoning_effort="xhigh", use_responses_api=True
+        "gpt-5.2", reasoning_effort="xhigh", use_responses_api=True
     )
 
     res = await client.process_prompts_async(["What is 9 * 7? Give just the number."])
@@ -96,7 +95,7 @@ async def test_gpt_5_1_codex_max_xhigh_live():
         f"Expected 63 in completion, got: {res[0].completion}"
     )
 
-    print(f"✅ gpt-5.1-codex-max with xhigh works: {res[0].completion}")
+    print(f"✅ gpt-5.2 with xhigh works: {res[0].completion}")
 
 
 async def test_xhigh_fallback_to_high():
@@ -106,8 +105,8 @@ async def test_xhigh_fallback_to_high():
         return
 
     # Clear warning env var so we can verify it's triggered
-    if "WARN_XHIGH_TO_HIGH" in os.environ:
-        del os.environ["WARN_XHIGH_TO_HIGH"]
+    if "WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:xhigh:high" in os.environ:
+        del os.environ["WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:xhigh:high"]
 
     # Use gpt-5.1 which doesn't support xhigh
     client = lm_deluge.LLMClient("gpt-5.1", reasoning_effort="xhigh")
@@ -120,7 +119,7 @@ async def test_xhigh_fallback_to_high():
     assert res[0].completion, "No completion received"
 
     # Verify warning was issued
-    assert "WARN_XHIGH_TO_HIGH" in os.environ, (
+    assert "WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:xhigh:high" in os.environ, (
         "Warning should have been issued for xhigh->high conversion"
     )
 
@@ -134,8 +133,8 @@ async def test_o3_xhigh_fallback():
         return
 
     # Clear warning env var
-    if "WARN_XHIGH_TO_HIGH" in os.environ:
-        del os.environ["WARN_XHIGH_TO_HIGH"]
+    if "WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high" in os.environ:
+        del os.environ["WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high"]
 
     client = lm_deluge.LLMClient("o3", reasoning_effort="xhigh", use_responses_api=True)
 
@@ -146,7 +145,7 @@ async def test_o3_xhigh_fallback():
     assert not res[0].is_error, f"Request failed: {res[0].error_message}"
 
     # Verify warning was issued
-    assert "WARN_XHIGH_TO_HIGH" in os.environ, (
+    assert "WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high" in os.environ, (
         "Warning should have been issued for xhigh->high conversion on o3"
     )
 

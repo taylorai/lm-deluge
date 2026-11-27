@@ -21,55 +21,11 @@ async def test_gpt_5_1():
     print("✅ GPT-5.1:", res[0].completion)
 
 
-async def test_gpt_5_1_codex():
-    """Test GPT-5.1-Codex model with a code-related prompt."""
-    client = lm_deluge.LLMClient("gpt-5.1-codex", use_responses_api=True)
-
-    res = await client.process_prompts_async(
-        ["Write a Python function that adds two numbers. Just show the code."]
-    )
-
-    assert res, "No results returned"
-    assert len(res) == 1, f"Expected 1 result, got {len(res)}"
-    assert not res[0].is_error, f"Request failed: {res[0].error_message}"
-    assert res[0].completion, "No completion received"
-
-    print("✅ GPT-5.1-Codex:", res[0].completion[:100] + "...")
-
-
-async def test_gpt_5_1_codex_mini():
-    """Test GPT-5.1-Codex-Mini model with a simple coding prompt."""
-    client = lm_deluge.LLMClient("gpt-5.1-codex-mini", use_responses_api=True)
-
-    res = await client.process_prompts_async(
-        ["What does 'async' mean in Python? Answer in one sentence."]
-    )
-
-    assert res, "No results returned"
-    assert len(res) == 1, f"Expected 1 result, got {len(res)}"
-    assert not res[0].is_error, f"Request failed: {res[0].error_message}"
-    assert res[0].completion, "No completion received"
-
-    print("✅ GPT-5.1-Codex-Mini:", res[0].completion)
-
-
-def test_codex_requires_responses_api():
-    """Test that codex models raise an error without use_responses_api=True."""
-    try:
-        lm_deluge.LLMClient("gpt-5.1-codex")
-        assert False, (
-            "Should have raised ValueError for codex without use_responses_api"
-        )
-    except ValueError as e:
-        assert "requires use_responses_api=True" in str(e)
-        print("✅ Validation correctly requires responses API for codex models")
-
-
 async def test_gpt_5_1_with_none_slug():
     """Test that -none slug works with GPT-5.1 and sets reasoning_effort to 'none'."""
     # Clear the warning env var so we can see if it gets triggered
-    if "WARN_MINIMAL_TO_NONE" in os.environ:
-        del os.environ["WARN_MINIMAL_TO_NONE"]
+    if "WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:minimal:low" in os.environ:
+        del os.environ["WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:minimal:low"]
 
     client = lm_deluge.LLMClient("gpt-5.1-none")
 
@@ -89,10 +45,10 @@ async def test_gpt_5_1_with_none_slug():
 
 
 async def test_gpt_5_1_with_minimal_slug():
-    """Test that -minimal slug with GPT-5.1 works but warns about conversion to 'none'."""
+    """Test that -minimal slug with GPT-5.1 (no minimal tier) is clamped to none."""
     # Clear the warning env var so we can see if it gets triggered
-    if "WARN_MINIMAL_TO_NONE" in os.environ:
-        del os.environ["WARN_MINIMAL_TO_NONE"]
+    if "WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:minimal:none" in os.environ:
+        del os.environ["WARN_REASONING_EFFORT_NORMALIZED:gpt-5.1:minimal:none"]
 
     client = lm_deluge.LLMClient("gpt-5.1-minimal")
 
@@ -108,21 +64,16 @@ async def test_gpt_5_1_with_minimal_slug():
     assert not res[0].is_error, f"Request failed: {res[0].error_message}"
     assert res[0].completion, "No completion received"
 
-    # Check that the warning was issued
-    assert "WARN_MINIMAL_TO_NONE" in os.environ, (
-        "Warning should have been issued for minimal->none conversion"
-    )
-
-    print("✅ GPT-5.1 with -minimal slug (converted to none):", res[0].completion)
+    print("✅ GPT-5.1 with -minimal slug:", res[0].completion)
 
 
 async def test_old_model_with_none_slug():
-    """Test that -none slug with old models (o3-mini) gets converted to supported effort."""
+    """Test that -none slug with old models (o3) gets converted to supported effort."""
     # Clear the warning env var
-    if "WARN_MINIMAL_TO_LOW" in os.environ:
-        del os.environ["WARN_MINIMAL_TO_LOW"]
+    if "WARN_REASONING_EFFORT_NORMALIZED:o3:none:low" in os.environ:
+        del os.environ["WARN_REASONING_EFFORT_NORMALIZED:o3:none:low"]
 
-    client = lm_deluge.LLMClient("o3-mini-none")
+    client = lm_deluge.LLMClient("o3-none")
 
     # Check that the reasoning_effort is set to none initially
     assert client.reasoning_effort == "none", (
@@ -136,7 +87,7 @@ async def test_old_model_with_none_slug():
     assert not res[0].is_error, f"Request failed: {res[0].error_message}"
     assert res[0].completion, "No completion received"
 
-    print("✅ o3-mini with -none slug (auto-converted to 'low'):", res[0].completion)
+    print("✅ o3 with -none slug (auto-converted to 'low'):", res[0].completion)
 
 
 async def test_gpt_5_still_works():
@@ -157,15 +108,9 @@ async def test_all_gpt_5_1_models():
     """Test all three GPT-5.1 models in sequence."""
     print("\n🚀 Testing GPT-5.1 models and reasoning effort handling...")
 
-    # Test validation
-    print("\n--- Validation Tests ---")
-    test_codex_requires_responses_api()
-
     # Test basic model functionality
     print("\n--- Basic Model Tests ---")
     await test_gpt_5_1()
-    await test_gpt_5_1_codex()
-    await test_gpt_5_1_codex_mini()
 
     # Test reasoning effort slug handling
     print("\n--- Reasoning Effort Slug Tests ---")

@@ -54,11 +54,11 @@ def test_claude_45_opus_includes_effort_beta():
         "anthropic-beta" not in headers
         or "effort-2025-11-24" not in headers["anthropic-beta"]
     )
-    assert request_json["thinking"] == {"type": "disabled"}
+    assert "thinking" not in request_json
 
 
-def test_claude_46_opus_uses_adaptive_thinking_and_ga_effort():
-    """claude-4.6-opus should use adaptive thinking + GA effort settings."""
+def test_claude_46_opus_global_effort_preserves_default_thinking():
+    """Output effort alone should leave the default thinking state untouched."""
     model = APIModel.from_registry("claude-4.6-opus")
     prompt = Conversation().user("Ping")
     context = RequestContext(
@@ -71,7 +71,7 @@ def test_claude_46_opus_uses_adaptive_thinking_and_ga_effort():
     request_json, headers = _build_anthropic_request(model, context)
 
     assert request_json.get("output_config", {}).get("effort") == "max"
-    assert request_json["thinking"] == {"type": "adaptive"}
+    assert "thinking" not in request_json
     assert "top_p" not in request_json
     assert (
         "anthropic-beta" not in headers
@@ -116,7 +116,7 @@ def test_anthropic_inference_geo_passthrough():
 if __name__ == "__main__":
     test_anthropic_thinking_budget_overrides_effort()
     test_claude_45_opus_includes_effort_beta()
-    test_claude_46_opus_uses_adaptive_thinking_and_ga_effort()
+    test_claude_46_opus_global_effort_preserves_default_thinking()
     test_claude_46_opus_rejects_assistant_prefill()
     test_anthropic_inference_geo_passthrough()
     print("All tests passed!")

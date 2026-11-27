@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import os
 import random
+import warnings
 from dataclasses import dataclass, field
 
 from ..api_requests.bedrock_auth import has_bedrock_auth
 from ..api_requests.context import RequestContext
+from ..config import ReasoningSupport
+from ..reasoning import normalize_reasoning_effort as normalize_reasoning_effort
 from .anthropic import ANTHROPIC_MODELS
 from .arcee import ARCEE_MODELS
 
@@ -52,18 +55,19 @@ class APIModel:
     supports_images: bool = False
     supports_logprobs: bool = False
     supports_responses: bool = False
-    reasoning_model: bool = False
-    supports_minimal_reasoning: bool = False
-    supports_xhigh: bool = False
-    supports_max_reasoning: bool = False
-    supports_reasoning_none: bool = False
-    supports_float_reasoning_effort: bool = False
+    reasoning_efforts: tuple[ReasoningSupport, ...] = ()
     supports_verbosity: bool = False
     omit_default_sampling_params: bool = False
-    omit_default_reasoning_effort: bool = False
     stateless_responses: bool = False
     requires_stateless_responses: bool = False
     regions: list[str] | dict[str, int] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.reasoning_efforts = tuple(self.reasoning_efforts)
+
+    @property
+    def reasoning_model(self) -> bool:
+        return bool(self.reasoning_efforts)
 
     @classmethod
     def from_registry(cls, name: str):
@@ -72,7 +76,7 @@ class APIModel:
         cfg = registry[name]
         if isinstance(cfg, APIModel):
             return cfg
-        return cls(**cfg)
+        return cls(**_translate_legacy_reasoning(cfg))
 
     def sample_region(self):
         if isinstance(self.regions, list):
@@ -104,10 +108,7 @@ class APIModel:
 
     def check_reasoning_effort(self, effort: object) -> None:
         """Reject numeric reasoning effort for models that only take named levels."""
-        if (
-            isinstance(effort, (int, float))
-            and not self.supports_float_reasoning_effort
-        ):
+        if isinstance(effort, (int, float)) and "numeric" not in self.reasoning_efforts:
             raise ValueError(
                 f"Model '{self.id}' does not support numeric reasoning_effort "
                 f"({effort!r}); use a named level like 'low' or 'high'."
@@ -132,6 +133,51 @@ class APIModel:
         return request_class(context=context)
 
 
+_LEGACY_REASONING_FLAGS = {
+    "supports_reasoning_none": "none",
+    "supports_minimal_reasoning": "minimal",
+    "supports_xhigh": "xhigh",
+    "supports_max_reasoning": "max",
+    "supports_float_reasoning_effort": "numeric",
+}
+_REASONING_ORDER: tuple[ReasoningSupport, ...] = (
+    "none",
+    "minimal",
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "numeric",
+)
+
+
+def _translate_legacy_reasoning(config: dict) -> dict:
+    """Accept old registration dictionaries for one deprecation release."""
+    config = dict(config)
+    legacy = {
+        key: config.pop(key)
+        for key in ("reasoning_model", *_LEGACY_REASONING_FLAGS)
+        if key in config
+    }
+    if any(value is not None for value in legacy.values()):
+        warnings.warn(
+            "Legacy reasoning flags are deprecated; use reasoning_efforts instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        levels = set(config.get("reasoning_efforts", ()))
+        if legacy.get("reasoning_model"):
+            levels.update(("low", "medium", "high"))
+        levels.update(
+            level for flag, level in _LEGACY_REASONING_FLAGS.items() if legacy.get(flag)
+        )
+        config["reasoning_efforts"] = tuple(
+            level for level in _REASONING_ORDER if level in levels
+        )
+    return config
+
+
 registry: dict[str, APIModel] = {}
 
 
@@ -150,20 +196,20 @@ def register_model(
     supports_images: bool = False,
     supports_logprobs: bool = False,
     supports_responses: bool = False,
-    reasoning_model: bool = False,
-    supports_minimal_reasoning: bool = False,
-    supports_xhigh: bool = False,
-    supports_max_reasoning: bool = False,
-    supports_reasoning_none: bool = False,
-    supports_float_reasoning_effort: bool = False,
+    reasoning_model: bool | None = None,
+    supports_minimal_reasoning: bool | None = None,
+    supports_xhigh: bool | None = None,
+    supports_max_reasoning: bool | None = None,
+    supports_reasoning_none: bool | None = None,
+    supports_float_reasoning_effort: bool | None = None,
     supports_verbosity: bool = False,
     omit_default_sampling_params: bool = False,
-    omit_default_reasoning_effort: bool = False,
     stateless_responses: bool = False,
     requires_stateless_responses: bool = False,
     regions: list[str] | dict[str, int] = field(default_factory=list),
     aliases: list[str] | None = None,
     api_key_env_var_fallbacks: list[str] | None = None,
+    reasoning_efforts: tuple[ReasoningSupport, ...] | list[ReasoningSupport] = (),
     # tokens_per_minute: int | None = None,
     # requests_per_minute: int | None = None,
 ) -> APIModel:
@@ -174,6 +220,17 @@ def register_model(
     ``APIModel.from_registry("claude-sonnet-4-6")`` resolves to the
     canonical ``"claude-4.6-sonnet"`` entry.
     """
+    reasoning_config = _translate_legacy_reasoning(
+        {
+            "reasoning_efforts": reasoning_efforts,
+            "reasoning_model": reasoning_model,
+            "supports_minimal_reasoning": supports_minimal_reasoning,
+            "supports_xhigh": supports_xhigh,
+            "supports_max_reasoning": supports_max_reasoning,
+            "supports_reasoning_none": supports_reasoning_none,
+            "supports_float_reasoning_effort": supports_float_reasoning_effort,
+        }
+    )
     model = APIModel(
         id=id,
         name=name,
@@ -190,15 +247,9 @@ def register_model(
         supports_images=supports_images,
         supports_logprobs=supports_logprobs,
         supports_responses=supports_responses,
-        reasoning_model=reasoning_model,
-        supports_minimal_reasoning=supports_minimal_reasoning,
-        supports_xhigh=supports_xhigh,
-        supports_max_reasoning=supports_max_reasoning,
-        supports_reasoning_none=supports_reasoning_none,
-        supports_float_reasoning_effort=supports_float_reasoning_effort,
+        reasoning_efforts=tuple(reasoning_config["reasoning_efforts"]),
         supports_verbosity=supports_verbosity,
         omit_default_sampling_params=omit_default_sampling_params,
-        omit_default_reasoning_effort=omit_default_reasoning_effort,
         stateless_responses=stateless_responses,
         requires_stateless_responses=requires_stateless_responses,
         regions=regions,

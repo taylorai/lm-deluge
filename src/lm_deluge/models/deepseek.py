@@ -24,6 +24,8 @@ DEEPSEEK_MODELS = {
         "api_spec": "openai",
         "input_cost": 1.74,
         "cached_input_cost": 0.174,
+        # Thinks by default (effort high); none toggles thinking off.
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 3.48,
     },
     "deepseek-v4-pro-anthropic-compat": {
@@ -34,6 +36,8 @@ DEEPSEEK_MODELS = {
         "api_spec": "anthropic",
         "input_cost": 1.74,
         "cached_input_cost": 0.174,
+        # Thinks by default (effort high); none toggles thinking off.
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 3.48,
     },
     "deepseek-v4-flash": {
@@ -44,6 +48,8 @@ DEEPSEEK_MODELS = {
         "api_spec": "openai",
         "input_cost": 0.14,
         "cached_input_cost": 0.014,
+        # Thinks by default (effort high); none toggles thinking off.
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 0.28,
     },
     "deepseek-v4-flash-anthropic-compat": {
@@ -54,6 +60,8 @@ DEEPSEEK_MODELS = {
         "api_spec": "anthropic",
         "input_cost": 0.14,
         "cached_input_cost": 0.014,
+        # Thinks by default (effort high); none toggles thinking off.
+        "reasoning_efforts": ["none", "low", "high", "max"],
         "output_cost": 0.28,
     },
     "deepseek-r1": {

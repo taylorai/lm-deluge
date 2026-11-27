@@ -188,7 +188,7 @@ def main():
     proposer_model = None
 
     if os.getenv("OPENAI_API_KEY"):
-        model = "gpt-4.1-nano"
+        model = "gpt-4.1-mini"
         proposer_model = "gpt-4.1-mini"
     elif os.getenv("ANTHROPIC_API_KEY"):
         model = "claude-3-5-haiku-latest"

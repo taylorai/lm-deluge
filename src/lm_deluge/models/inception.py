@@ -9,6 +9,6 @@ INCEPTION_MODELS = {
         "cached_input_cost": 0.025,
         "output_cost": 0.75,
         "supports_json": True,
-        "reasoning_model": True,
+        "reasoning_efforts": ["none", "minimal", "low", "medium", "high"],
     },
 }

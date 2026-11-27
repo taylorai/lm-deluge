@@ -66,9 +66,11 @@ def test_registry_and_aliases():
         assert model.output_cost == output_cost
         assert model.reasoning_model and model.supports_responses
         assert model.supports_images and model.supports_verbosity
-        assert model.supports_xhigh and model.supports_max_reasoning
-        assert not model.supports_reasoning_none
-        assert not model.supports_minimal_reasoning
+        assert ("xhigh" in model.reasoning_efforts) and (
+            "max" in model.reasoning_efforts
+        )
+        assert "none" not in model.reasoning_efforts
+        assert "minimal" not in model.reasoning_efforts
         if provider == "bedrock":
             assert model.omit_default_sampling_params
             assert model.regions
@@ -86,15 +88,15 @@ async def test_responses_efforts():
         assert "temperature" not in body and "top_p" not in body
 
     with (
-        patch.dict(os.environ, {"WARN_NONE_TO_LOW": ""}),
+        patch.dict(
+            os.environ, {"WARN_REASONING_EFFORT_NORMALIZED:gpt-6.1-sol:none:low": ""}
+        ),
         warnings.catch_warnings(record=True) as caught,
     ):
         warnings.simplefilter("always")
         body = await _build_oa_responses_request(model, _context(model.id, "none"))
     assert body["reasoning"] == {"effort": "low", "summary": "auto"}
-    assert any(
-        "'none' reasoning effort is not supported" in str(w.message) for w in caught
-    )
+    assert any("Reasoning effort none not supported" in str(w.message) for w in caught)
 
 
 async def test_bedrock_uses_modern_responses_builder():

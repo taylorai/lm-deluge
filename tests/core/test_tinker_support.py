@@ -57,13 +57,13 @@ def test_tinker_base_models_registered() -> None:
     assert model.provider == "tinker"
     assert model.api_base == TINKER_API_BASE
     assert model.reasoning_model and model.supports_images
-    assert model.supports_float_reasoning_effort
+    assert "numeric" in model.reasoning_efforts
 
     mini = APIModel.from_registry("inkling-2-mini")
     assert mini.name == "thinkingmachines/Inkling-2-Mini"
     assert mini.provider == "tinker"
     assert mini.api_base == TINKER_API_BASE
-    assert mini.supports_float_reasoning_effort
+    assert "numeric" in mini.reasoning_efforts
     assert (mini.input_cost, mini.cached_input_cost, mini.output_cost) == (
         0.15,
         0.015,
@@ -74,7 +74,7 @@ def test_tinker_base_models_registered() -> None:
     assert free.name == "thinkingmachines/Inkling-2-Mini:peft:65536:free"
     assert free.provider == "tinker"
     assert free.api_base == TINKER_API_BASE
-    assert free.supports_float_reasoning_effort
+    assert "numeric" in free.reasoning_efforts
     assert (free.input_cost, free.cached_input_cost, free.output_cost) == (0, 0, 0)
 
 
@@ -98,7 +98,7 @@ async def test_checkpoint_effort_only_when_requested() -> None:
         model, _build_context(name, _build_prompt(), temperature=0.3)
     )
     assert "reasoning_effort" not in request
-    assert request["temperature"] == 0.3
+    assert "temperature" not in request
 
     request = await _build_oa_chat_request(
         model, _build_context(name, _build_prompt(), reasoning_effort=0.4)

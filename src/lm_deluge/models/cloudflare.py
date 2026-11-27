@@ -1,40 +1,38 @@
 CLOUDFLARE_MODELS = {
     # --- Moonshot AI ---
-    "kimi-k2.7-code-cf": {
-        "id": "kimi-k2.7-code-cf",
-        "name": "@cf/moonshotai/kimi-k2.7-code",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "supports_images": True,
-        "reasoning_model": True,
-        "supports_max_reasoning": True,
-    },
-    "kimi-k2.6-cf": {
-        "id": "kimi-k2.6-cf",
-        "name": "@cf/moonshotai/kimi-k2.6",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "supports_images": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
-    },
-    "kimi-k2.5-cf": {
-        "id": "kimi-k2.5-cf",
-        "name": "@cf/moonshotai/kimi-k2.5",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "supports_images": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
-    },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "kimi-k2.7-code-cf": {
+    #         "id": "kimi-k2.7-code-cf",
+    #         "name": "@cf/moonshotai/kimi-k2.7-code",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "supports_images": True,
+    #         "reasoning_efforts": ["low", "medium", "high", "max"],
+    #     },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "kimi-k2.6-cf": {
+    #         "id": "kimi-k2.6-cf",
+    #         "name": "@cf/moonshotai/kimi-k2.6",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "supports_images": True,
+    #         "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+    #     },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "kimi-k2.5-cf": {
+    #         "id": "kimi-k2.5-cf",
+    #         "name": "@cf/moonshotai/kimi-k2.5",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "supports_images": True,
+    #         "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+    #     },
     # --- Zhipu AI ---
     "glm-5.3-cf": {
         "id": "glm-5.3-cf",
@@ -43,33 +41,29 @@ CLOUDFLARE_MODELS = {
         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
         "api_spec": "cloudflare",
         "supports_json": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
     },
-    "glm-5.3-flash-cf": {
-        "id": "glm-5.3-flash-cf",
-        "name": "@cf/zai-org/glm-5.3-flash",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "supports_images": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
-    },
-    "glm-5.2-cf": {
-        "id": "glm-5.2-cf",
-        "name": "@cf/zai-org/glm-5.2",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
-    },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "glm-5.3-flash-cf": {
+    #         "id": "glm-5.3-flash-cf",
+    #         "name": "@cf/zai-org/glm-5.3-flash",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "supports_images": True,
+    #         "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+    #     },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "glm-5.2-cf": {
+    #         "id": "glm-5.2-cf",
+    #         "name": "@cf/zai-org/glm-5.2",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+    #     },
     "glm-4.7-flash-cf": {
         "id": "glm-4.7-flash-cf",
         "name": "@cf/zai-org/glm-4.7-flash",
@@ -77,7 +71,7 @@ CLOUDFLARE_MODELS = {
         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
         "api_spec": "cloudflare",
         "supports_json": True,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # --- Qwen ---
     "qwen3.8-27b-cf": {
@@ -88,7 +82,7 @@ CLOUDFLARE_MODELS = {
         "api_spec": "cloudflare",
         "supports_json": True,
         "supports_images": True,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # --- DeepSeek ---
     "deepseek-v4.1-flash-1017-cf": {
@@ -102,32 +96,28 @@ CLOUDFLARE_MODELS = {
         "output_cost": 1.20,
         "supports_json": True,
         "supports_images": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
+        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
     },
-    "deepseek-v4-pro-0813-cf": {
-        "id": "deepseek-v4-pro-0813-cf",
-        "name": "@cf/deepseek-ai/deepseek-v4-pro-0813",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
-    },
-    "deepseek-v4-flash-0731-cf": {
-        "id": "deepseek-v4-flash-0731-cf",
-        "name": "@cf/deepseek-ai/deepseek-v4-flash-0731",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "supports_json": True,
-        "reasoning_model": True,
-        "supports_reasoning_none": True,
-        "supports_max_reasoning": True,
-    },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "deepseek-v4-pro-0813-cf": {
+    #         "id": "deepseek-v4-pro-0813-cf",
+    #         "name": "@cf/deepseek-ai/deepseek-v4-pro-0813",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+    #     },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "deepseek-v4-flash-0731-cf": {
+    #         "id": "deepseek-v4-flash-0731-cf",
+    #         "name": "@cf/deepseek-ai/deepseek-v4-flash-0731",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "supports_json": True,
+    #         "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+    #     },
     # --- OpenAI open-source ---
     "gpt-oss-120b-cf": {
         "id": "gpt-oss-120b-cf",
@@ -135,7 +125,7 @@ CLOUDFLARE_MODELS = {
         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
         "api_spec": "cloudflare",
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # --- Meta ---
     "llama-4-scout-cf": {
@@ -153,17 +143,18 @@ CLOUDFLARE_MODELS = {
         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
         "api_spec": "cloudflare",
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     # --- NVIDIA ---
-    "nemotron-3-120b-cf": {
-        "id": "nemotron-3-120b-cf",
-        "name": "@cf/nvidia/nemotron-3-120b-a12b",
-        "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
-        "api_key_env_var": "CLOUDFLARE_API_TOKEN",
-        "api_spec": "cloudflare",
-        "reasoning_model": True,
-    },
+    # Retired upstream (Cloudflare 410, deprecated 2026-11-20); kept for reference.
+    #     "nemotron-3-120b-cf": {
+    #         "id": "nemotron-3-120b-cf",
+    #         "name": "@cf/nvidia/nemotron-3-120b-a12b",
+    #         "api_base": "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+    #         "api_key_env_var": "CLOUDFLARE_API_TOKEN",
+    #         "api_spec": "cloudflare",
+    #         "reasoning_efforts": ["low", "medium", "high"],
+    #     },
     # --- Moondream ---
     "moondream3.1-9b-a2b-cf": {
         "id": "moondream3.1-9b-a2b-cf",

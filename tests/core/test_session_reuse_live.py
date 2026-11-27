@@ -14,7 +14,7 @@ import aiohttp
 from lm_deluge import Conversation, LLMClient, Tool
 
 
-MODEL = "gpt-4.1-nano"
+MODEL = "gpt-4.1-mini"
 N_PROMPTS = 50
 
 

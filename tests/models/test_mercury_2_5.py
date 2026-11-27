@@ -57,7 +57,7 @@ async def test_mercury_2_5_reasoning_request_shape() -> None:
     minimal_body = await _build_oa_chat_request(model, _context("minimal"))
     medium_body = await _build_oa_chat_request(model, _context("medium"))
 
-    assert default_body["reasoning_effort"] == "instant"
+    assert "reasoning_effort" not in default_body
     assert minimal_body["reasoning_effort"] == "instant"
     assert medium_body["reasoning_effort"] == "medium"
 

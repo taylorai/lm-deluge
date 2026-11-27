@@ -54,7 +54,9 @@ def test_registry_and_aliases():
         assert model.cache_write_cost == 0.125
         assert model.output_cost == 0.50
         assert model.reasoning_model and model.supports_json and model.supports_images
-        assert model.supports_xhigh and model.supports_max_reasoning
+        assert ("xhigh" in model.reasoning_efforts) and (
+            "max" in model.reasoning_efforts
+        )
         assert _is_claude_5_5_haiku(model)
         assert not _is_claude_5_sonnet(model) and not _is_claude_5_5_sonnet(model)
         if model.provider == "bedrock":
@@ -86,7 +88,7 @@ def test_adaptive_effort_and_sampling_omitted():
 
 def test_thinking_off_and_budget_translation():
     model = APIModel.from_registry("claude-5.5-haiku")
-    body, _ = _build_anthropic_request(model, _ctx(model.id, reasoning_effort="none"))
+    body, _ = _build_anthropic_request(model, _ctx(model.id, thinking_budget=0))
     assert body["thinking"] == {"type": "disabled"}
 
     zero, _ = _build_anthropic_request(model, _ctx(model.id, thinking_budget=0))
@@ -104,7 +106,7 @@ def test_disabled_rejected_at_high_effort():
         _expect_value_error(
             "Claude Haiku 5.5 cannot disable thinking",
             lambda effort=effort: _build_anthropic_request(
-                model, _ctx(model.id, reasoning_effort="none", global_effort=effort)
+                model, _ctx(model.id, thinking_budget=0, global_effort=effort)
             ),
         )
 
@@ -133,7 +135,7 @@ async def test_bedrock_request():
         assert "anthropic_beta" not in body
 
         none_body, _, _, _, _ = await _build_anthropic_bedrock_request(
-            model, _ctx(model_id, reasoning_effort="none")
+            model, _ctx(model_id, thinking_budget=0)
         )
         assert none_body["thinking"] == {"type": "disabled"}
 

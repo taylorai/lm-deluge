@@ -16,7 +16,6 @@ from lm_deluge.prompt import Image, Message, Text
 
 EXPECTED_MODELS = {
     "glm-5.3-cf": ("@cf/zai-org/glm-5.3", True, False),
-    "glm-5.3-flash-cf": ("@cf/zai-org/glm-5.3-flash", True, True),
     "qwen3.8-27b-cf": ("@cf/qwen/qwen3.8-27b", True, True),
     "deepseek-v4.1-flash-1017-cf": (
         "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
@@ -26,24 +25,11 @@ EXPECTED_MODELS = {
     "clef-cf": ("@cf/cloudflare/clef", False, True),
     "clef-omni-cf": ("@cf/cloudflare/clef-omni", False, True),
     "clef-flash-cf": ("@cf/cloudflare/clef-flash", False, True),
-    "deepseek-v4-pro-0813-cf": (
-        "@cf/deepseek-ai/deepseek-v4-pro-0813",
-        True,
-        False,
-    ),
-    "deepseek-v4-flash-0731-cf": (
-        "@cf/deepseek-ai/deepseek-v4-flash-0731",
-        True,
-        False,
-    ),
     "moondream3.1-9b-a2b-cf": (
         "@cf/moondream/moondream3.1-9B-A2B",
         False,
         True,
     ),
-    "glm-5.2-cf": ("@cf/zai-org/glm-5.2", True, False),
-    "kimi-k2.7-code-cf": ("@cf/moonshotai/kimi-k2.7-code", True, True),
-    "kimi-k2.6-cf": ("@cf/moonshotai/kimi-k2.6", True, True),
 }
 
 
@@ -184,19 +170,11 @@ async def test_cloudflare_moondream_response_accepts_generic_response_field():
 # reasoning_effort values each Cloudflare model accepted when probed live.
 ANY_EFFORT = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
 ACCEPTED_EFFORTS = {
-    "kimi-k2.7-code-cf": {"low", "medium", "high", "max"},  # "none" leaks thinking
-    "kimi-k2.6-cf": {"none", "low", "medium", "high", "max"},
-    "kimi-k2.5-cf": {"none", "low", "medium", "high", "max"},
     "glm-5.3-cf": ANY_EFFORT,
-    "glm-5.3-flash-cf": ANY_EFFORT,
-    "glm-5.2-cf": ANY_EFFORT,
     "glm-4.7-flash-cf": {"low", "medium", "high"},
     "qwen3.8-27b-cf": {"low", "medium", "xhigh"},
     "deepseek-v4.1-flash-1017-cf": ANY_EFFORT,
-    "deepseek-v4-pro-0813-cf": ANY_EFFORT,
-    "deepseek-v4-flash-0731-cf": ANY_EFFORT,
     "gpt-oss-120b-cf": {"low", "medium", "high"},
-    "nemotron-3-120b-cf": {"low", "medium", "high"},
     "gemma-4-26b-cf": ANY_EFFORT,
 }
 

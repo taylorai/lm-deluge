@@ -7,6 +7,7 @@ from aiohttp import ClientResponse
 from lm_deluge.api_requests.context import RequestContext
 from lm_deluge.models import APIModel
 from lm_deluge.prompt import Conversation, Image, Message, Text
+from lm_deluge.reasoning import normalize_reasoning_effort
 from lm_deluge.usage import Usage
 
 from .base import APIRequestBase, APIResponse
@@ -59,12 +60,7 @@ class CloudflareRequest(OpenAIRequest):
                 "max_completion_tokens"
             )
 
-        # Only send reasoning_effort when the caller set one, so models keep
-        # their own defaults. Unsupported levels were already mapped down via
-        # the model's supports_* flags.
-        if self.context.sampling_params.reasoning_effort is None:
-            self.request_json.pop("reasoning_effort", None)
-        elif self.request_json.get("reasoning_effort") == "high":
+        if self.request_json.get("reasoning_effort") == "high":
             self.request_json["reasoning_effort"] = _HIGH_EFFORT_ALIASES.get(
                 self.model.name, "high"
             )
@@ -119,9 +115,12 @@ class CloudflareMoondreamRequest(MoondreamRequest):
                 raise ValueError("Moondream query requires a question or user text.")
             payload["question"] = question
             reasoning = extra.pop("reasoning", None)
-            if reasoning is None:
-                reasoning = sampling.reasoning_effort not in {None, "none"}
-            payload["reasoning"] = reasoning
+            if reasoning is None and sampling.reasoning_effort != "default":
+                reasoning = normalize_reasoning_effort(
+                    self.model, sampling.reasoning_effort
+                ) not in {None, "none"}
+            if sampling.reasoning_effort != "default" or reasoning is not None:
+                payload["reasoning"] = reasoning
         elif self.task == "caption":
             payload["caption_length"] = extra.pop("caption_length", "normal")
         else:

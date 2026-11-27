@@ -26,15 +26,15 @@ models_to_test = [
     "claude-4-opus-bedrock",
     # openai
     "gpt-5",
-    "gpt-5-chat",
+    "gpt-5.2",
     "gpt-5-mini",
     "gpt-5-nano",
     # "gpt-4o",
     # "gpt-4o-mini",
     # "gpt-4.1",
     # "gpt-4.1-mini",
-    # "gpt-4.1-nano",
-    "o4-mini",
+    # "gpt-4.1-mini",
+    "o3",
     # cohere
     # "command-a",
     # "command-r-7b",

@@ -11,7 +11,7 @@ ARCEE_MODELS = {
         "input_cost": 0.25,
         "cached_input_cost": 0.25,
         "output_cost": 0.90,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "trinity-large-preview": {
         "id": "trinity-large-preview",
@@ -25,7 +25,7 @@ ARCEE_MODELS = {
         "input_cost": 0.25,
         "cached_input_cost": 0.25,
         "output_cost": 1.00,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
     "trinity-mini": {
         "id": "trinity-mini",
@@ -39,6 +39,6 @@ ARCEE_MODELS = {
         "input_cost": 0.045,
         "cached_input_cost": 0.045,
         "output_cost": 0.15,
-        "reasoning_model": True,
+        "reasoning_efforts": ["low", "medium", "high"],
     },
 }

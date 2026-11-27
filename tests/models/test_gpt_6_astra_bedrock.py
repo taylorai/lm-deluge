@@ -62,9 +62,9 @@ def test_gpt_6_astra_bedrock_registry() -> None:
         assert model.supports_images
         assert not model.supports_json
         assert model.reasoning_model
-        assert model.supports_xhigh
-        assert model.supports_max_reasoning
-        assert not model.supports_reasoning_none
+        assert "xhigh" in model.reasoning_efforts
+        assert "max" in model.reasoning_efforts
+        assert "none" not in model.reasoning_efforts
         assert model.supports_verbosity
         assert model.omit_default_sampling_params
         assert isinstance(model.regions, list)
@@ -89,9 +89,18 @@ async def test_gpt_6_astra_bedrock_responses_request() -> None:
 async def test_gpt_6_astra_bedrock_chat_request() -> None:
     _ensure_fake_aws_creds()
     model = APIModel.from_registry("gpt-6-astra-bedrock")
+    # Astra cannot disable reasoning, so Bedrock Chat never accepts its function
+    # tools (verified live); the request is rejected client-side.
+    try:
+        await _build_openai_bedrock_request(
+            model, _context(model.id, use_responses_api=False)
+        )
+        assert False, "Astra Chat tools should be rejected client-side"
+    except ValueError as exc:
+        assert "use_responses_api=True" in str(exc)
+    with_tools = _context(model.id, use_responses_api=False)
     body, _, _, url, region = await _build_openai_bedrock_request(
-        model,
-        _context(model.id, use_responses_api=False),
+        model, with_tools.copy(tools=None)
     )
 
     assert url == (
@@ -100,7 +109,7 @@ async def test_gpt_6_astra_bedrock_chat_request() -> None:
     assert body["model"] == "us.openai.gpt-6-astra"
     assert body["reasoning_effort"] == "max"
     assert body["max_completion_tokens"] == 128
-    assert body["tools"][0]["function"]["strict"] is False
+    assert "tools" not in body
 
 
 async def run_all_tests() -> None:

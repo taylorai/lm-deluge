@@ -1,16 +1,13 @@
 import asyncio
 
-
 from lm_deluge import Conversation, LLMClient
 
-
 MODELS = [
-    "kimi-k2.5-cf",
+    "glm-5.3-cf",
     "glm-4.7-flash-cf",
     "gpt-oss-120b-cf",
     "llama-4-scout-cf",
     "gemma-4-26b-cf",
-    "nemotron-3-120b-cf",
 ]
 
 

@@ -76,6 +76,7 @@ def test_gpt6_chat_tools_require_disabled_reasoning():
                 sampling_params=SamplingParams(),
                 tools=[Tool.from_function(_search)],
             )
+            # minimal clamps to none on these models, so it is accepted.
             for effort in (None, "low", "medium", "high", "xhigh", "max"):
                 reasoning_ctx = ctx.copy(
                     sampling_params=SamplingParams(reasoning_effort=effort)
@@ -97,9 +98,12 @@ def test_gpt6_chat_tools_require_disabled_reasoning():
                     model, reasoning_ctx.copy(use_responses_api=True)
                 )
                 assert responses["tools"]
-                assert responses["reasoning"]["effort"] == (effort or "low")
+                if effort is None:
+                    assert responses["reasoning"] == {"summary": "auto"}
+                else:
+                    assert responses["reasoning"]["effort"] == effort
 
-            for effort in ("none", "minimal"):
+            for effort in ("none",):
                 body = await _build_oa_chat_request(
                     model,
                     ctx.copy(sampling_params=SamplingParams(reasoning_effort=effort)),
@@ -147,7 +151,7 @@ def test_claude46_thinking_drops_non_default_temperature():
         task_id=0,
         model_name="claude-4.6-sonnet",
         prompt=Conversation().user("Hello"),
-        sampling_params=SamplingParams(temperature=0.2),
+        sampling_params=SamplingParams(temperature=0.2, reasoning_effort="high"),
     )
 
     body, _ = _build_anthropic_request(APIModel.from_registry("claude-4.6-sonnet"), ctx)
@@ -163,7 +167,7 @@ def test_claude46_allows_non_default_temperature_when_thinking_disabled():
         prompt=Conversation().user("Hello"),
         sampling_params=SamplingParams(
             temperature=0.2,
-            reasoning_effort="none",
+            thinking_budget=0,
         ),
     )
 

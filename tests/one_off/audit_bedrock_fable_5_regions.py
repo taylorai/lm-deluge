@@ -71,9 +71,8 @@ def _register_candidates() -> None:
             input_cost=10.0,
             output_cost=50.0,
             supports_json=True,
-            reasoning_model=True,
+            reasoning_efforts=("low", "medium", "high", "xhigh"),
             supports_images=True,
-            supports_xhigh=True,
             provider="bedrock",
         )
 

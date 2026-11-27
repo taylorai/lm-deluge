@@ -64,8 +64,8 @@ def test_fable_51_registered_with_reduced_cache_read_cost():
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
     for alias in ("claude-fable-5-1", "claude-5.1-fable", "claude-5-1-fable"):
         assert APIModel.from_registry(alias) is model
 
@@ -120,8 +120,8 @@ def test_fable_52_registered_with_lower_prices():
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
     for alias in ("claude-fable-5-2", "claude-5.2-fable", "claude-5-2-fable"):
         assert APIModel.from_registry(alias) is model
 
@@ -145,7 +145,7 @@ def test_fable_52_request_matches_fable_51_shape():
     assert "thinking-binding-controls-2026-08-01" in headers["anthropic-beta"]
 
     default_body, _ = _build_anthropic_request(model, _ctx("claude-fable-5.2"))
-    assert default_body["output_config"]["effort"] == "high"
+    assert "output_config" not in default_body
 
     drop_body, _ = _build_anthropic_request(
         model,
@@ -182,7 +182,6 @@ def test_fable_rejects_impossible_thinking_controls():
     for model_name in ("claude-fable-5", "claude-fable-5.1", "claude-fable-5.2"):
         model = APIModel.from_registry(model_name)
         for kwargs in (
-            {"reasoning_effort": "none"},
             {"thinking_budget": 0},
             {"global_effort": "none"},
         ):
@@ -292,7 +291,7 @@ def test_fable_5_default_effort_high_and_adaptive_summarized():
     ctx = _ctx("claude-fable-5")
     body, _ = _build_anthropic_request(FABLE, ctx)
     assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
-    assert body["output_config"]["effort"] == "high"
+    assert "output_config" not in body
 
 
 def test_fable_5_xhigh_passes_through():

@@ -47,8 +47,8 @@ def test_opus_5_registered():
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
-    assert model.supports_xhigh
-    assert model.supports_max_reasoning
+    assert "xhigh" in model.reasoning_efforts
+    assert "max" in model.reasoning_efforts
 
 
 def test_opus_5_alias():
@@ -58,11 +58,11 @@ def test_opus_5_alias():
 def test_opus_5_unspecified_reasoning_uses_lm_deluge_default():
     body, _ = _build()
     assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
-    assert body["output_config"]["effort"] == "high"
+    assert "output_config" not in body
 
 
-def test_opus_5_explicit_none_disables_thinking_at_high():
-    body, _ = _build(reasoning_effort="none")
+def test_opus_5_zero_budget_disables_thinking_at_high():
+    body, _ = _build(thinking_budget=0)
     assert body["thinking"] == {"type": "disabled"}
     assert body["output_config"]["effort"] == "high"
 
@@ -79,13 +79,13 @@ def test_opus_5_effort_ladder_passes_through():
 
 def test_opus_5_rejects_disabled_thinking_at_xhigh_or_max():
     for effort in ("xhigh", "max"):
-        _assert_invalid(reasoning_effort="none", global_effort=effort)
+        _assert_invalid(thinking_budget=0, global_effort=effort)
 
 
 def test_opus_5_validates_extra_body_after_merge():
     for effort in ("xhigh", "max"):
         _assert_invalid(
-            reasoning_effort="none",
+            thinking_budget=0,
             extra_body={"output_config": {"effort": effort}},
         )
 
@@ -143,7 +143,7 @@ def test_opus_5_output_config_composes_with_structured_output():
     context = _ctx()
     context.output_schema = schema
     body, _ = _build_anthropic_request(OPUS, context)
-    assert body["output_config"]["effort"] == "high"
+    assert "effort" not in body["output_config"]
     assert body["output_config"]["format"] == {
         "type": "json_schema",
         "schema": schema,
@@ -154,7 +154,7 @@ if __name__ == "__main__":
     test_opus_5_registered()
     test_opus_5_alias()
     test_opus_5_unspecified_reasoning_uses_lm_deluge_default()
-    test_opus_5_explicit_none_disables_thinking_at_high()
+    test_opus_5_zero_budget_disables_thinking_at_high()
     test_opus_5_effort_ladder_passes_through()
     test_opus_5_rejects_disabled_thinking_at_xhigh_or_max()
     test_opus_5_validates_extra_body_after_merge()

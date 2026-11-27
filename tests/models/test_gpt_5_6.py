@@ -44,9 +44,9 @@ def test_gpt_56_registry_metadata():
         assert model.supports_json
         assert model.supports_images
         assert model.reasoning_model
-        assert model.supports_xhigh
-        assert model.supports_max_reasoning
-        assert model.supports_reasoning_none
+        assert "xhigh" in model.reasoning_efforts
+        assert "max" in model.reasoning_efforts
+        assert "none" in model.reasoning_efforts
         assert model.input_cost == input_cost
         assert model.cached_input_cost == cached_input_cost
         assert model.cache_write_cost == cache_write_cost

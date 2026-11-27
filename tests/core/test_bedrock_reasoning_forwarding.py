@@ -62,7 +62,7 @@ def _anthropic_body(model_name: str, **client_kwargs) -> dict:
 
 async def test_46_adaptive_thinking_and_effort_forwarded():
     body = await _bedrock_body(
-        "claude-4.6-opus-bedrock", max_new_tokens=16_384, global_effort="medium"
+        "claude-4.6-opus-bedrock", max_new_tokens=16_384, reasoning_effort="medium"
     )
     assert body["thinking"] == {"type": "adaptive"}, body.get("thinking")
     assert body["output_config"]["effort"] == "medium", body.get("output_config")
@@ -75,10 +75,10 @@ async def test_46_adaptive_thinking_and_effort_forwarded():
 
 async def test_46_parity_with_direct_anthropic():
     bedrock = await _bedrock_body(
-        "claude-4.6-opus-bedrock", max_new_tokens=16_384, global_effort="medium"
+        "claude-4.6-opus-bedrock", max_new_tokens=16_384, reasoning_effort="medium"
     )
     direct = _anthropic_body(
-        "claude-4.6-opus", max_new_tokens=16_384, global_effort="medium"
+        "claude-4.6-opus", max_new_tokens=16_384, reasoning_effort="medium"
     )
     for key in ("thinking", "output_config", "max_tokens"):
         assert bedrock.get(key) == direct.get(key), (
@@ -113,16 +113,14 @@ async def test_45_reasoning_effort_translated_to_budget():
     assert body["max_tokens"] == 8_192 + 4_096, body["max_tokens"]
 
 
-async def test_46_reasoning_effort_none_disables_thinking():
+async def test_46_zero_budget_disables_thinking():
     body = await _bedrock_body(
-        "claude-4.6-opus-bedrock", max_new_tokens=8_192, reasoning_effort="none"
+        "claude-4.6-opus-bedrock", max_new_tokens=8_192, thinking_budget=0
     )
     assert body["thinking"] == {"type": "disabled"}, body.get("thinking")
     # output_config.effort still defaults to high on GA-effort models — same as
     # the direct Anthropic route.
-    direct = _anthropic_body(
-        "claude-4.6-opus", max_new_tokens=8_192, reasoning_effort="none"
-    )
+    direct = _anthropic_body("claude-4.6-opus", max_new_tokens=8_192, thinking_budget=0)
     assert body.get("output_config") == direct.get("output_config"), (
         body.get("output_config"),
         direct.get("output_config"),
@@ -131,12 +129,11 @@ async def test_46_reasoning_effort_none_disables_thinking():
 
 async def test_fable_5_bedrock_adaptive_by_default():
     body = await _bedrock_body("claude-fable-5-bedrock", max_new_tokens=8_192)
-    # fable-5 is 4.7-class: adaptive thinking with summarized display, default
-    # effort high, and no temperature/top_p.
+    # Preserve visible adaptive thinking without overriding the provider effort.
     assert body["thinking"] == {"type": "adaptive", "display": "summarized"}, body.get(
         "thinking"
     )
-    assert body["output_config"]["effort"] == "high", body.get("output_config")
+    assert "output_config" not in body
     assert "temperature" not in body and "top_p" not in body
 
 
@@ -249,7 +246,7 @@ async def main():
     await test_46_parity_with_direct_anthropic()
     await test_45_manual_thinking_budget_forwarded()
     await test_45_reasoning_effort_translated_to_budget()
-    await test_46_reasoning_effort_none_disables_thinking()
+    await test_46_zero_budget_disables_thinking()
     await test_fable_5_bedrock_adaptive_by_default()
     await test_fable_51_bedrock_binding_controls()
     await test_fable_52_bedrock_binding_controls()

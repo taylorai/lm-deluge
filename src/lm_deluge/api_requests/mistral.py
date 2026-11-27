@@ -48,7 +48,7 @@ class MistralRequest(APIRequestBase):
             "top_p": self.context.sampling_params.top_p,
             "max_tokens": self.context.sampling_params.max_new_tokens,
         }
-        if self.context.sampling_params.reasoning_effort:
+        if self.context.sampling_params.reasoning_effort != "default":
             maybe_warn("WARN_REASONING_UNSUPPORTED", model_name=self.context.model_name)
         if self.context.sampling_params.logprobs:
             maybe_warn("WARN_LOGPROBS_UNSUPPORTED", model_name=self.context.model_name)

@@ -541,17 +541,6 @@ Use cases include:
 
 Several providers expose built-in tools via special schemas. Import them from `lm_deluge.tool.builtin` and pass them through the `tools` argument just like regular `Tool` objects.
 
-```python
-from lm_deluge import LLMClient
-from lm_deluge.tool.builtin.openai import computer_use_openai
-
-client = LLMClient("openai-computer-use-preview", use_responses_api=True)
-response = client.process_prompts_sync(
-    ["Open a browser and search for the Europa Clipper mission."],
-    tools=[computer_use_openai(display_width=1440, display_height=900)],
-)[0]
-```
-
 Anthropic’s computer-use beta tools are enabled the same way: pass `Tool.built_in("computer_use")` or reuse the helpers from `lm_deluge.tool.builtin`. LM Deluge injects the extra headers and tool schemas required by each provider.
 
 ## MCP Servers and Tool Lists

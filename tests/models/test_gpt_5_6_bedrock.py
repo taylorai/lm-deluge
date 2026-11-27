@@ -75,9 +75,9 @@ def test_gpt_56_bedrock_registry() -> None:
         assert model.supports_images
         assert not model.supports_json
         assert model.reasoning_model
-        assert model.supports_xhigh
-        assert model.supports_max_reasoning
-        assert model.supports_reasoning_none
+        assert "xhigh" in model.reasoning_efforts
+        assert "max" in model.reasoning_efforts
+        assert "none" in model.reasoning_efforts
         assert model.supports_verbosity
         assert model.omit_default_sampling_params
         assert isinstance(model.regions, list)
@@ -105,9 +105,24 @@ async def test_gpt_56_bedrock_chat_request() -> None:
         required=["key"],
     )
     model = APIModel.from_registry("gpt-5.6-terra-bedrock")
+    # Bedrock Chat rejects function tools with reasoning enabled (verified live).
+    try:
+        await _build_openai_bedrock_request(model, _context(model.id, tools=[tool]))
+        assert False, "Chat tools with reasoning should be rejected client-side"
+    except ValueError as exc:
+        assert "reasoning_effort='none'" in str(exc)
+    with_tools = _context(model.id, tools=[tool])
+    await _build_openai_bedrock_request(
+        model,
+        with_tools.copy(
+            sampling_params=with_tools.sampling_params.model_copy(
+                update={"reasoning_effort": "none"}
+            )
+        ),
+    )
     body, _, _, url, region = await _build_openai_bedrock_request(
         model,
-        _context(model.id, tools=[tool]),
+        _context(model.id),
     )
 
     assert url == (
@@ -118,7 +133,6 @@ async def test_gpt_56_bedrock_chat_request() -> None:
     assert body["max_completion_tokens"] == 64
     assert "temperature" not in body
     assert "top_p" not in body
-    assert body["tools"][0]["function"]["strict"] is False
 
 
 async def test_gpt_56_bedrock_responses_request() -> None:

@@ -27,9 +27,7 @@ from lm_deluge.tool.cua import (
 )
 
 
-async def browse_and_report_openai(
-    url: str, model: str = "openai-computer-use-preview", max_turns: int = 12
-):
+async def browse_and_report_openai(url: str, model: str, max_turns: int = 12):
     """
     Have OpenAI's computer-use model browse a URL and report what it finds.
 

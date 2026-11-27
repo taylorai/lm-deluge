@@ -48,16 +48,18 @@ def test_opus_46_registered():
 # --- Adaptive thinking default ---
 
 
-def test_sonnet_46_default_adaptive_thinking():
+def test_sonnet_46_default_omits_thinking():
     ctx = _ctx("claude-4.6-sonnet")
     body, _ = _build_anthropic_request(SONNET, ctx)
-    assert body["thinking"] == {"type": "adaptive"}
+    assert "thinking" not in body
+    assert "output_config" not in body
 
 
-def test_opus_46_default_adaptive_thinking():
+def test_opus_46_default_omits_thinking():
     ctx = _ctx("claude-4.6-opus")
     body, _ = _build_anthropic_request(OPUS, ctx)
-    assert body["thinking"] == {"type": "adaptive"}
+    assert "thinking" not in body
+    assert "output_config" not in body
 
 
 # --- Explicit budget_tokens still works (but deprecated) ---
@@ -81,7 +83,7 @@ def test_opus_46_explicit_budget():
 
 
 def test_sonnet_46_thinking_disabled():
-    ctx = _ctx("claude-4.6-sonnet", reasoning_effort="none")
+    ctx = _ctx("claude-4.6-sonnet", thinking_budget=0)
     body, _ = _build_anthropic_request(SONNET, ctx)
     assert body["thinking"] == {"type": "disabled"}
 
@@ -169,8 +171,8 @@ def test_bedrock_46_models():
 if __name__ == "__main__":
     test_sonnet_46_registered()
     test_opus_46_registered()
-    test_sonnet_46_default_adaptive_thinking()
-    test_opus_46_default_adaptive_thinking()
+    test_sonnet_46_default_omits_thinking()
+    test_opus_46_default_omits_thinking()
     test_sonnet_46_explicit_budget()
     test_opus_46_explicit_budget()
     test_sonnet_46_thinking_disabled()
