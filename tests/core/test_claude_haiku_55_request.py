@@ -78,12 +78,12 @@ def test_adaptive_effort_and_sampling_omitted():
     body, _ = _build_anthropic_request(
         model, _ctx(model.id, reasoning_effort="xhigh", temperature=0.3, top_p=0.9)
     )
-    assert body["thinking"] == {"type": "adaptive"}
+    assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
     assert body["output_config"]["effort"] == "xhigh"
     assert "temperature" not in body and "top_p" not in body
 
     default_body, _ = _build_anthropic_request(model, _ctx(model.id))
-    assert default_body["thinking"] == {"type": "adaptive"}
+    assert default_body["thinking"] == {"type": "adaptive", "display": "summarized"}
 
 
 def test_thinking_off_and_budget_translation():
@@ -95,7 +95,7 @@ def test_thinking_off_and_budget_translation():
     assert zero["thinking"] == {"type": "disabled"}
 
     budget, _ = _build_anthropic_request(model, _ctx(model.id, thinking_budget=4096))
-    assert budget["thinking"] == {"type": "adaptive"}
+    assert budget["thinking"] == {"type": "adaptive", "display": "summarized"}
     assert budget["output_config"]["effort"] == "medium"
     assert "budget_tokens" not in budget["thinking"]
 
@@ -129,7 +129,7 @@ async def test_bedrock_request():
         assert url == (
             f"https://bedrock-runtime.{region}.amazonaws.com/model/{model.name}/invoke"
         )
-        assert body["thinking"] == {"type": "adaptive"}
+        assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
         assert body["output_config"]["effort"] == "low"
         assert "temperature" not in body and "top_p" not in body
         assert "anthropic_beta" not in body

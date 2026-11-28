@@ -162,6 +162,14 @@ _REASONING_ORDER: tuple[ReasoningSupport, ...] = (
 def _translate_legacy_reasoning(config: dict) -> dict:
     """Accept old registration dictionaries for one deprecation release."""
     config = dict(config)
+    # Unsetting an effort now always omits it, so this flag has no effect.
+    if config.pop("omit_default_reasoning_effort", None) is not None:
+        warnings.warn(
+            "omit_default_reasoning_effort is deprecated and has no effect: "
+            "lm-deluge never sends an effort the caller did not set.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
     legacy = {
         key: config.pop(key)
         for key in ("reasoning_model", *_LEGACY_REASONING_FLAGS)
@@ -211,14 +219,16 @@ def register_model(
     supports_float_reasoning_effort: bool | None = None,
     supports_verbosity: bool = False,
     omit_default_sampling_params: bool = False,
+    omit_default_reasoning_effort: bool | None = None,  # deprecated, no effect
     stateless_responses: bool = False,
     requires_stateless_responses: bool = False,
-    service_tiers: tuple[str, ...] | list[str] = (),
-    service_tier_costs: dict[str, dict[str, float]] | None = None,
     regions: list[str] | dict[str, int] = field(default_factory=list),
     aliases: list[str] | None = None,
     api_key_env_var_fallbacks: list[str] | None = None,
+    # Parameters added after the legacy positional ones above.
     reasoning_efforts: tuple[ReasoningSupport, ...] | list[ReasoningSupport] = (),
+    service_tiers: tuple[str, ...] | list[str] = (),
+    service_tier_costs: dict[str, dict[str, float]] | None = None,
     # tokens_per_minute: int | None = None,
     # requests_per_minute: int | None = None,
 ) -> APIModel:
@@ -238,6 +248,7 @@ def register_model(
             "supports_max_reasoning": supports_max_reasoning,
             "supports_reasoning_none": supports_reasoning_none,
             "supports_float_reasoning_effort": supports_float_reasoning_effort,
+            "omit_default_reasoning_effort": omit_default_reasoning_effort,
         }
     )
     model = APIModel(

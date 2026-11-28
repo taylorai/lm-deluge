@@ -178,7 +178,9 @@ class RequestContext:
                 model, self.sampling_params.reasoning_effort
             )
             effort = (self.extra_body or {}).get("reasoning_effort", effort)
-            if effort == "none":
+            # A raw extra_body "none" can't disable reasoning on models
+            # without a none level, so those still fail below.
+            if effort == "none" and "none" in model.reasoning_efforts:
                 return
             prefix = (
                 f"Invalid config for model '{self.model_name}': OpenAI chat "

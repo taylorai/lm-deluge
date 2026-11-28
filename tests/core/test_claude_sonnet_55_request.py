@@ -87,6 +87,7 @@ def test_direct_adaptive_binding_controls():
     assert body["model"] == model.name
     assert body["thinking"] == {
         "type": "adaptive",
+        "display": "summarized",
         "block_binding": {"prefix_mismatch_behavior": "error"},
     }
     assert "output_config" not in body
@@ -164,7 +165,7 @@ async def test_bedrock_request():
         assert url == (
             f"https://bedrock-runtime.{region}.amazonaws.com/model/{model.name}/invoke"
         )
-        assert body["thinking"] == {"type": "adaptive"}
+        assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
         assert body["output_config"]["effort"] == "xhigh"
         assert "temperature" not in body and "top_p" not in body
         assert "anthropic_beta" not in body

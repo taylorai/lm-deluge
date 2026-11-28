@@ -15,6 +15,7 @@ Usage:
 import asyncio
 import base64
 import os
+import sys
 
 
 from lm_deluge import Conversation, LLMClient
@@ -224,7 +225,13 @@ async def main():
         print("ERROR: KERNEL_API_KEY not set")
         return
 
-    await browse_and_report_openai("https://sweep.dev")
+    # OpenAI retired computer-use-preview (404 as of 2026-11-25), so the
+    # computer-use model id must be passed explicitly.
+    if len(sys.argv) < 2:
+        print("Usage: test_openai_computer_use_kernel.py <computer-use model id>")
+        return
+
+    await browse_and_report_openai("https://sweep.dev", model=sys.argv[1])
 
 
 if __name__ == "__main__":

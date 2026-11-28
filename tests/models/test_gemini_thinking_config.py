@@ -49,7 +49,7 @@ def test_gemini_thinking_budget_overrides_reasoning_effort():
 
 
 def test_gemini_flash_lite_min_budget():
-    """Unsupported minimal effort uses the shared low-effort budget."""
+    """Flash Lite's minimal effort uses its 512-token minimum budget."""
     model = APIModel.from_registry("gemini-2.5-flash-lite")
     convo = Conversation().user("Hello")
     request = asyncio.run(
@@ -63,4 +63,11 @@ def test_gemini_flash_lite_min_budget():
     thinking = request["generationConfig"].get("thinkingConfig")
     assert thinking is not None
     assert thinking.get("includeThoughts") is True
-    assert thinking.get("thinkingBudget") == 1024
+    assert thinking.get("thinkingBudget") == 512
+
+
+if __name__ == "__main__":
+    test_gemini_no_reasoning_effort()
+    test_gemini_thinking_budget_overrides_reasoning_effort()
+    test_gemini_flash_lite_min_budget()
+    print("All Gemini thinking config tests passed!")

@@ -98,7 +98,7 @@ async def test_checkpoint_effort_only_when_requested() -> None:
         model, _build_context(name, _build_prompt(), temperature=0.3)
     )
     assert "reasoning_effort" not in request
-    assert "temperature" not in request
+    assert request["temperature"] == 0.3
 
     request = await _build_oa_chat_request(
         model, _build_context(name, _build_prompt(), reasoning_effort=0.4)

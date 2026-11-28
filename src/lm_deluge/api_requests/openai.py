@@ -81,6 +81,37 @@ def _add_idempotency_key(
     headers["Idempotency-Key"] = f"lmd-{context.retry_nonce}-{digest}"
 
 
+def _is_openai_model(model: APIModel) -> bool:
+    """OpenAI's own models, served directly or through Azure or Bedrock."""
+    base_name = model.name.rsplit("openai.", 1)[-1]
+    return model.provider in {"openai", "azure", "bedrock"} and base_name.startswith(
+        ("gpt-", "o1", "o3", "o4")
+    )
+
+
+def _apply_reasoning_sampling(
+    model: APIModel, effort: object, request_json: dict
+) -> None:
+    """Adjust temperature/top_p for a reasoning request with a normalized effort.
+
+    OpenAI reasoning models restrict sampling parameters while reasoning (GPT-5.2+
+    style models reject them; older ones need 1.0), and they reason by default, so
+    the provider-default effort gets the same treatment as an explicit one. Other
+    providers keep the caller's values when the effort is left to the provider,
+    and DeepSeek honors them with thinking disabled.
+    """
+    if effort == "default" and not _is_openai_model(model):
+        return
+    if effort == "none" and model.provider == "deepseek":
+        return
+    if "xhigh" in model.reasoning_efforts and effort != "none":
+        request_json.pop("temperature", None)
+        request_json.pop("top_p", None)
+    elif not model.omit_default_sampling_params:
+        request_json["temperature"] = 1.0
+        request_json["top_p"] = 1.0
+
+
 OPENAI_SERVICE_TIERS = ("auto", "default", "flex", "fast", "priority")
 
 
@@ -151,16 +182,7 @@ async def _build_oa_chat_request(
             and model.name.startswith("gpt-")
         ):
             effort = "xhigh"
-        # Provider-default reasoning still needs sampling parameters omitted.
-        # Preserve the existing restrictions for explicit effort levels.
-        if effort == "default" or (
-            "xhigh" in model.reasoning_efforts and effort not in {None, "none"}
-        ):
-            request_json.pop("temperature", None)
-            request_json.pop("top_p", None)
-        elif not model.omit_default_sampling_params:
-            request_json["temperature"] = 1.0
-            request_json["top_p"] = 1.0
+        _apply_reasoning_sampling(model, effort, request_json)
         if model.provider == "deepseek" and effort == "none":
             # DeepSeek turns thinking off with a separate toggle, not an effort.
             request_json["thinking"] = {"type": "disabled"}
@@ -428,16 +450,7 @@ async def _build_oa_responses_request(
     if model.reasoning_model:
         requested = sampling_params.reasoning_effort
         effort = normalize_reasoning_effort(model, requested)
-        # Provider-default reasoning still needs sampling parameters omitted.
-        # Preserve the existing restrictions for explicit effort levels.
-        if effort == "default" or (
-            "xhigh" in model.reasoning_efforts and effort not in {None, "none"}
-        ):
-            request_json.pop("temperature", None)
-            request_json.pop("top_p", None)
-        elif not model.omit_default_sampling_params:
-            request_json["temperature"] = 1.0
-            request_json["top_p"] = 1.0
+        _apply_reasoning_sampling(model, effort, request_json)
         request_json["reasoning"] = (
             {"summary": "auto"}
             if effort in {None, "default"}

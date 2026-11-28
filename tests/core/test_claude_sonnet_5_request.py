@@ -46,7 +46,7 @@ def test_sonnet_5_aliases():
 def test_sonnet_5_default_adaptive_thinking_and_effort():
     ctx = _ctx("claude-5-sonnet")
     body, _ = _build_anthropic_request(SONNET, ctx)
-    assert body["thinking"] == {"type": "adaptive"}
+    assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
     assert "output_config" not in body
 
 
@@ -59,7 +59,7 @@ def test_sonnet_5_zero_budget_disables_thinking():
 def test_sonnet_5_reasoning_effort_maps_to_adaptive():
     ctx = _ctx("claude-5-sonnet", reasoning_effort="medium")
     body, _ = _build_anthropic_request(SONNET, ctx)
-    assert body["thinking"] == {"type": "adaptive"}
+    assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
     assert body["output_config"]["effort"] == "medium"
 
 
@@ -72,8 +72,9 @@ def test_sonnet_5_xhigh_maps_to_high():
 def test_sonnet_5_budget_tokens_translated():
     ctx = _ctx("claude-5-sonnet", thinking_budget=32768)
     body, _ = _build_anthropic_request(SONNET, ctx)
-    assert body["thinking"] == {"type": "adaptive"}
-    assert body["output_config"]["effort"] == "high"
+    assert body["thinking"] == {"type": "adaptive", "display": "summarized"}
+    # Past the high range: xhigh where available, otherwise max.
+    assert body["output_config"]["effort"] == "max"
     assert "budget_tokens" not in body["thinking"]
 
 

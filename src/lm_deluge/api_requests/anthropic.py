@@ -166,9 +166,10 @@ def _thinks_by_default(model: APIModel) -> bool:
 
 def _adaptive_thinking_config(model: APIModel) -> dict:
     thinking_config: dict = {"type": "adaptive"}
-    # Prefer summarized display on models where that shape is known to be
-    # accepted so callers can observe reasoning while replaying blocks exactly.
-    if _is_claude_47(model):
+    # Claude 4.7+ default display to "omitted" (empty thinking text), so ask for
+    # summarized thinking to let callers observe reasoning; signatures replay
+    # identically either way.
+    if _is_claude_47(model) or _thinks_by_default(model):
         thinking_config["display"] = "summarized"
     return thinking_config
 
@@ -397,8 +398,11 @@ def apply_anthropic_reasoning_config(
     if model.provider == "deepseek" and model.reasoning_model:
         # DeepSeek's Anthropic-format API thinks by default, takes effort via
         # output_config, and toggles thinking with enabled/disabled (no budgets).
+        # A non-positive thinking_budget means thinking off; positive budgets
+        # have no DeepSeek equivalent, so the effort (or default) applies.
         effort = sampling_params.reasoning_effort
-        if effort == "none":
+        budget = sampling_params.thinking_budget
+        if effort == "none" or (budget is not None and budget <= 0):
             request_json["thinking"] = {"type": "disabled"}
         elif effort != "default":
             request_json["output_config"] = {"effort": named_reasoning_effort(effort)}
@@ -470,8 +474,13 @@ def apply_anthropic_reasoning_config(
             elif budget < 32768:
                 translated_effort = "high"
             else:
+                # Budgets past high get the next level up: xhigh where the
+                # model has it, otherwise max (or the nearest supported level).
                 translated_effort = named_reasoning_effort(
-                    normalize_reasoning_effort(model, "xhigh")
+                    normalize_reasoning_effort(
+                        model,
+                        "xhigh" if "xhigh" in model.reasoning_efforts else "max",
+                    )
                 )
             maybe_warn("WARN_CLAUDE_47_BUDGET_TOKENS_REMOVED", effort=translated_effort)
             if translated_effort != "none":

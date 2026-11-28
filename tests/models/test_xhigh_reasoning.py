@@ -126,8 +126,8 @@ async def test_xhigh_fallback_to_high():
     print(f"✅ xhigh correctly falls back to high for gpt-5.1: {res[0].completion}")
 
 
-async def test_o3_xhigh_fallback():
-    """Test that xhigh falls back to high for o3 model."""
+async def test_o3_xhigh_native():
+    """o3 accepts xhigh natively (probed live 2026-11-25), so no fallback."""
     if not os.getenv("OPENAI_API_KEY"):
         print("⏭️ OPENAI_API_KEY not set, skipping live test")
         return
@@ -144,12 +144,12 @@ async def test_o3_xhigh_fallback():
     assert len(res) == 1, f"Expected 1 result, got {len(res)}"
     assert not res[0].is_error, f"Request failed: {res[0].error_message}"
 
-    # Verify warning was issued
-    assert "WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high" in os.environ, (
-        "Warning should have been issued for xhigh->high conversion on o3"
+    # Supported effort is passed through without a fallback warning
+    assert "WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high" not in os.environ, (
+        "xhigh is supported on o3 and should not be converted"
     )
 
-    print(f"✅ xhigh correctly falls back to high for o3: {res[0].completion}")
+    print(f"✅ o3 accepts xhigh natively: {res[0].completion}")
 
 
 async def test_standard_effort_still_works():
@@ -195,7 +195,7 @@ async def run_all_tests():
     await test_gpt_5_2_xhigh_live()
     await test_gpt_5_1_codex_max_xhigh_live()
     await test_xhigh_fallback_to_high()
-    await test_o3_xhigh_fallback()
+    await test_o3_xhigh_native()
     await test_standard_effort_still_works()
 
     print("\n🎉 All xhigh reasoning tests passed!")

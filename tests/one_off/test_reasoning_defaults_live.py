@@ -228,12 +228,20 @@ async def main() -> None:
         for r in by_status.get(status, []):
             print(f"  {status.upper():16} {_label(r)}: {r.get('detail')}")
 
-    # Client-side rejections are expected only for GPT-6 Chat + tools without "none".
+    # The only expected client-side rejection: GPT-5.4+/6.x Chat Completions
+    # with function tools and reasoning enabled (see RequestContext validation).
+    def expected_rejection(r: dict) -> bool:
+        return (
+            r["tools"]
+            and not r["responses"]
+            and "function tools with reasoning enabled" in (r.get("detail") or "")
+        )
+
     unexpected = [
         r
         for r in results
         if r["status"] in ("api_error", "crash", "empty")
-        or (r["status"] == "client_rejected" and not r["tools"])
+        or (r["status"] == "client_rejected" and not expected_rejection(r))
     ]
     if unexpected:
         print(f"\n{len(unexpected)} unexpected failures")
