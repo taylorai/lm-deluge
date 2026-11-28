@@ -403,7 +403,8 @@ def test_bedrock_claude_opus_5_reasoning_policy():
         _build_anthropic_bedrock_request(model, disabled_context)
     )
     assert disabled_body["thinking"] == {"type": "disabled"}
-    assert disabled_body["output_config"]["effort"] == "high"
+    # Disabled thinking no longer invents a high output effort.
+    assert "output_config" not in disabled_body
 
     invalid_context = RequestContext(
         task_id=1,
@@ -411,7 +412,7 @@ def test_bedrock_claude_opus_5_reasoning_policy():
         prompt=_make_prompt(),
         sampling_params=SamplingParams(
             thinking_budget=0,
-            global_effort="max",
+            effort="max",
         ),
     )
     try:

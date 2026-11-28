@@ -113,7 +113,7 @@ def test_between_tools_for_zero_budget():
 
 def test_between_tools_rejects_high_output_effort():
     model = APIModel.from_registry("claude-5.5-sonnet")
-    for output_param in ("global_effort", "verbosity"):
+    for output_param in ("effort", "reasoning_effort"):
         for effort in ("xhigh", "max"):
             _expect_value_error(
                 "cannot turn thinking off",

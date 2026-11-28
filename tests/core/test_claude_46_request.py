@@ -105,23 +105,23 @@ def test_opus_46_reasoning_effort_maps_to_adaptive():
     assert body["output_config"]["effort"] == "high"
 
 
-# --- GA effort via global_effort ---
+# --- GA effort via effort ---
 
 
 def test_sonnet_46_ga_effort():
-    ctx = _ctx("claude-4.6-sonnet", global_effort="low")
+    ctx = _ctx("claude-4.6-sonnet", effort="low")
     body, _ = _build_anthropic_request(SONNET, ctx)
     assert body["output_config"]["effort"] == "low"
 
 
 def test_opus_46_ga_effort_max():
-    ctx = _ctx("claude-4.6-opus", global_effort="max")
+    ctx = _ctx("claude-4.6-opus", effort="max")
     body, _ = _build_anthropic_request(OPUS, ctx)
     assert body["output_config"]["effort"] == "max"
 
 
-def test_sonnet_46_verbosity_alias_maps_to_ga_effort():
-    ctx = _ctx("claude-4.6-sonnet", verbosity="medium")
+def test_sonnet_46_effort_alias_maps_to_ga_effort():
+    ctx = _ctx("claude-4.6-sonnet", effort="medium")
     body, _ = _build_anthropic_request(SONNET, ctx)
     assert body["output_config"]["effort"] == "medium"
 
@@ -180,7 +180,7 @@ if __name__ == "__main__":
     test_opus_46_reasoning_effort_maps_to_adaptive()
     test_sonnet_46_ga_effort()
     test_opus_46_ga_effort_max()
-    test_sonnet_46_verbosity_alias_maps_to_ga_effort()
+    test_sonnet_46_effort_alias_maps_to_ga_effort()
     test_sonnet_46_no_prefill()
     test_opus_46_no_prefill()
     test_sonnet_46_top_p_stripped()

@@ -162,8 +162,7 @@ def test_anthropic_request_to_sampling_params_parses_effort_and_adaptive():
     )
 
     params = anthropic_request_to_sampling_params(req)
-    assert params.global_effort == "max"
-    assert params.reasoning_effort == "high"
+    assert params.reasoning_effort == "max"
 
 
 def test_openai_request_to_sampling_params_parses_verbosity():
@@ -175,7 +174,7 @@ def test_openai_request_to_sampling_params_parses_verbosity():
 
     params = openai_request_to_sampling_params(req)
     assert params.verbosity == "medium"
-    assert params.global_effort == "medium"
+    assert params.reasoning_effort == "default"
 
 
 def test_anthropic_request_to_output_schema_prefers_output_config_format():

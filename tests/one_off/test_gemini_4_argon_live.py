@@ -85,7 +85,7 @@ async def tool_loop(model: str, label: str, stream: bool):
     async def on_delta(event: TextDeltaEvent):
         deltas.append(event)
 
-    _, response = await _client(model, global_effort="high").run_agent_loop(
+    _, response = await _client(model, effort="high").run_agent_loop(
         Conversation().user(
             "Use the add tool to compute 17 + 25, then use it again to add 100 "
             "to that result. Then give the final answer."

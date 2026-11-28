@@ -181,10 +181,11 @@ def test_fable_51_client_exposes_binding_policy():
 def test_fable_rejects_impossible_thinking_controls():
     for model_name in ("claude-fable-5", "claude-fable-5.1", "claude-fable-5.2"):
         model = APIModel.from_registry(model_name)
-        for kwargs in (
-            {"thinking_budget": 0},
-            {"global_effort": "none"},
-        ):
+        # Effort aliases now share reasoning normalization: none clamps to low.
+        body, _ = _build_anthropic_request(model, _ctx(model_name, effort="none"))
+        assert body["output_config"]["effort"] == "low"
+        assert body["thinking"]["type"] == "adaptive"
+        for kwargs in ({"thinking_budget": 0},):
             try:
                 _build_anthropic_request(model, _ctx(model_name, **kwargs))
                 raise AssertionError(f"Expected invalid Fable config: {kwargs}")

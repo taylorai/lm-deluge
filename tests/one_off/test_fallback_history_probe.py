@@ -13,7 +13,7 @@ async def main():
             model,
             max_attempts=1,
             max_new_tokens=2048,
-            global_effort="high",
+            effort="high",
             progress="manual",
         )
         try:

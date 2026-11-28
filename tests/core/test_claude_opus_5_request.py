@@ -61,10 +61,11 @@ def test_opus_5_unspecified_reasoning_uses_lm_deluge_default():
     assert "output_config" not in body
 
 
-def test_opus_5_zero_budget_disables_thinking_at_high():
+def test_opus_5_zero_budget_disables_thinking_without_effort():
     body, _ = _build(thinking_budget=0)
     assert body["thinking"] == {"type": "disabled"}
-    assert body["output_config"]["effort"] == "high"
+    # A zero budget must not invent a high output effort.
+    assert "output_config" not in body
 
 
 def test_opus_5_effort_ladder_passes_through():
@@ -79,7 +80,7 @@ def test_opus_5_effort_ladder_passes_through():
 
 def test_opus_5_rejects_disabled_thinking_at_xhigh_or_max():
     for effort in ("xhigh", "max"):
-        _assert_invalid(thinking_budget=0, global_effort=effort)
+        _assert_invalid(thinking_budget=0, effort=effort)
 
 
 def test_opus_5_validates_extra_body_after_merge():
@@ -154,7 +155,7 @@ if __name__ == "__main__":
     test_opus_5_registered()
     test_opus_5_alias()
     test_opus_5_unspecified_reasoning_uses_lm_deluge_default()
-    test_opus_5_zero_budget_disables_thinking_at_high()
+    test_opus_5_zero_budget_disables_thinking_without_effort()
     test_opus_5_effort_ladder_passes_through()
     test_opus_5_rejects_disabled_thinking_at_xhigh_or_max()
     test_opus_5_validates_extra_body_after_merge()

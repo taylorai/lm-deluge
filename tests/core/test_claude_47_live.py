@@ -80,7 +80,7 @@ async def test_adaptive_summarized_default():
 async def test_effort_low():
     text = await _simple_request(
         "What color is the sky on a clear day? One word.",
-        global_effort="low",
+        effort="low",
     )
     assert text.strip(), "Empty completion with low effort"
     print(f"  low effort: {text.strip()[:60]}")

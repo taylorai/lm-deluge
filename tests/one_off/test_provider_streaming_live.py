@@ -26,7 +26,7 @@ async def probe(model, responses=False, chain=False):
         model,
         fallback_models=CHAIN[1:] if chain else [],
         use_responses_api=responses,
-        global_effort="high" if responses or "gemini" in model or chain else None,
+        effort="high" if responses or "gemini" in model or chain else None,
         reasoning_effort="none" if not responses and "gpt" in model else "high",
         max_new_tokens=4096,
         max_attempts=1,

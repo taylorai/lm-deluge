@@ -71,9 +71,7 @@ class OpenAIChatCompletionsRequest(BaseModel):
     def normalize_reasoning_default(cls, value):
         return "default" if value is None else value
 
-    verbosity: (
-        Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None
-    ) = None
+    verbosity: Literal["low", "medium", "high"] | None = None
 
     # Other options (accepted but may be ignored)
     n: int | None = None

@@ -129,7 +129,7 @@ async def agent_loop(fallback=False):
         PRIMARY if fallback else VERTEX,
         fallback_models=[VERTEX] if fallback else None,
         reasoning_effort="high" if fallback else "low",
-        global_effort="high" if fallback else None,
+        effort="high" if fallback else None,
         max_new_tokens=4096,
         max_attempts=2,
         request_timeout=120,

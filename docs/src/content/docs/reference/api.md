@@ -87,7 +87,9 @@ SamplingParams(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 2_048,
-    global_effort: Literal["low", "medium", "high", "max"] | None = None,
+    effort: ReasoningEffortValue | Literal["default"] | None = None,
+    global_effort: ReasoningEffortValue | Literal["default"] | None = None,  # deprecated
+    verbosity: Literal["low", "medium", "high"] | None = None,
     reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
     thinking_budget: int | None = None,
     logprobs: bool = False,
@@ -98,7 +100,7 @@ SamplingParams(
 
 `strict_tools=True` ensures OpenAI/Anthropic tool definitions stay in strict mode unless you disable it per request. `SamplingParams.to_vllm()` converts the structure to a `vllm.SamplingParams` instance when you want to reuse configurations locally.
 
-`global_effort` applies to Anthropic’s Opus models (`claude-4.5-opus`, `claude-4.6-opus`) and maps to the provider `output_config.effort` parameter (GA, no beta header). `thinking_budget` lets you pin a token budget for reasoning models (Anthropic or Gemini); when both `thinking_budget` and `reasoning_effort` are supplied, the explicit budget wins and a warning is emitted to help spot unexpected overrides.
+`effort` is an alias of `reasoning_effort` and accepts the same named levels, numeric values, `"default"`, and `None`. If explicit aliases disagree, construction raises `ValueError`; `None` and `"default"` count as unspecified. `global_effort` is a deprecated alias of the same reasoning control and emits `DeprecationWarning`. `verbosity` is independent: it accepts only `"low"`, `"medium"`, `"high"`, or `None`, and is sent only for OpenAI models that support verbosity (including Azure and Bedrock). Other models ignore it with a one-time warning. `thinking_budget` lets you pin a token budget for reasoning models (Anthropic or Gemini); when both `thinking_budget` and `reasoning_effort` are supplied, the explicit budget wins and a warning is emitted to help spot unexpected overrides.
 
 ## Conversation & Message
 

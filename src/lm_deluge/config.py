@@ -1,3 +1,4 @@
+import warnings
 from typing import Annotated, Literal, TypeAlias, overload
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -38,12 +39,38 @@ def named_reasoning_effort(
     return effort
 
 
-GlobalEffort: TypeAlias = Literal[
-    "none", "minimal", "low", "medium", "high", "xhigh", "max"
-]
 MediaResolution: TypeAlias = Literal[
     "media_resolution_low", "media_resolution_medium", "media_resolution_high"
 ]
+
+
+def normalize_effort_aliases(data):
+    """Resolve reasoning aliases without storing independent effort controls."""
+    if not isinstance(data, dict):
+        return data
+    data = dict(data)
+    if "global_effort" in data:
+        warnings.warn(
+            "global_effort is deprecated; use reasoning_effort (or effort)",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+    supplied = [
+        (name, data.get(name))
+        for name in ("reasoning_effort", "effort", "global_effort")
+        if data.get(name) not in (None, "default")
+    ]
+    if supplied:
+        name, value = supplied[0]
+        for alias, other in supplied[1:]:
+            if value != other:
+                raise ValueError(f"{alias} and {name} differ when both are provided")
+        data["reasoning_effort"] = value
+    else:
+        data["reasoning_effort"] = "default"
+    data.pop("effort", None)
+    data.pop("global_effort", None)
+    return data
 
 
 class SamplingParams(BaseModel):
@@ -51,8 +78,7 @@ class SamplingParams(BaseModel):
     top_p: float = 1.0
     json_mode: bool = False
     max_new_tokens: int = 2_048
-    global_effort: GlobalEffort | None = None
-    verbosity: GlobalEffort | None = None
+    verbosity: Literal["low", "medium", "high"] | None = None
     reasoning_effort: ReasoningEffortValue | Literal["default"] = "default"
     thinking_budget: int | None = None
     logprobs: bool = False
@@ -71,29 +97,5 @@ class SamplingParams(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def normalize_output_effort_aliases(cls, data):
-        if not isinstance(data, dict):
-            return data
-
-        verbosity_present = "verbosity" in data
-        global_effort_present = "global_effort" in data
-        verbosity = data.get("verbosity")
-        global_effort = data.get("global_effort")
-
-        if (
-            verbosity_present
-            and global_effort_present
-            and verbosity is not None
-            and global_effort is not None
-            and verbosity != global_effort
-        ):
-            raise ValueError(
-                "verbosity and global_effort must match when both are provided"
-            )
-
-        if verbosity is not None and global_effort is None:
-            data["global_effort"] = verbosity
-        elif global_effort is not None and verbosity is None:
-            data["verbosity"] = global_effort
-
-        return data
+    def normalize_reasoning_aliases(cls, data):
+        return normalize_effort_aliases(data)

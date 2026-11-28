@@ -34,6 +34,10 @@ Kimi K3. Set the effort explicitly when cost or latency matters.
 Anthropic documents that disabling thinking on Claude Opus 5 can cause tool
 calls or XML tags to leak into text.
 
+`effort` is an alias of `reasoning_effort` and accepts the same named levels, numeric values, `"default"`, and `None`. If explicit aliases disagree, construction raises `ValueError`; `None` and `"default"` count as unspecified. `global_effort` is a deprecated alias of the same reasoning control and emits `DeprecationWarning`. `verbosity` is independent: it accepts only `"low"`, `"medium"`, `"high"`, or `None`, and is sent only for OpenAI models that support verbosity (including Azure and Bedrock). Other models ignore it with a one-time warning.
+
+On Claude models with GA effort support, explicit `reasoning_effort` also sets `output_config.effort`. Claude 4.5 Opus sends both its thinking token budget and that effort. `"none"` omits output effort; the provider default never invents a high output effort.
+
 All providers share one fallback policy for unsupported named efforts, warning
 once per model and conversion. The first supported substitute is selected:
 

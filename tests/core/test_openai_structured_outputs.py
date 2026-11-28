@@ -168,13 +168,13 @@ def test_openai_responses_tools_non_strict_when_disabled():
     assert tool_def["parameters"]["required"] == ["url"]
 
 
-def test_openai_chat_global_effort_alias_maps_to_verbosity():
-    """OpenAI chat completions should map global_effort to verbosity."""
+def test_openai_chat_verbosity():
+    """OpenAI chat completions should send verbosity independently."""
     context = RequestContext(
         task_id=123,
         model_name="gpt-5",
         prompt=_make_prompt(),
-        sampling_params=SamplingParams(global_effort="medium"),
+        sampling_params=SamplingParams(verbosity="medium"),
     )
     model = APIModel.from_registry("gpt-5")
 
@@ -212,25 +212,26 @@ def test_openai_verbosity_warns_and_drops_for_unsupported_model():
     os.environ.pop("WARN_VERBOSITY_UNSUPPORTED", None)
 
     with warnings.catch_warnings(record=True) as caught:
+        model.make_request(context)
         request_json = _run(_build_oa_chat_request(model, context))
 
     assert "verbosity" not in request_json
-    assert any("verbosity/global_effort" in str(w.message) for w in caught)
+    assert any("verbosity is only supported" in str(w.message) for w in caught)
 
 
-def test_openai_max_global_effort_normalizes_to_high_verbosity():
-    """Anthropic-style max effort should down-map to OpenAI high verbosity."""
+def test_openai_effort_does_not_set_verbosity():
+    """Reasoning effort does not set OpenAI verbosity."""
     context = RequestContext(
         task_id=123,
         model_name="gpt-5",
         prompt=_make_prompt(),
-        sampling_params=SamplingParams(global_effort="max"),
+        sampling_params=SamplingParams(effort="max"),
     )
     model = APIModel.from_registry("gpt-5")
-    os.environ.pop("WARN_VERBOSITY_NORMALIZED", None)
 
     with warnings.catch_warnings(record=True) as caught:
         request_json = _run(_build_oa_chat_request(model, context))
 
-    assert request_json["verbosity"] == "high"
-    assert any("Using 'high'" in str(w.message) for w in caught)
+    assert "verbosity" not in request_json
+    assert request_json["reasoning_effort"] == "high"
+    assert not any("Verbosity" in str(w.message) for w in caught)

@@ -44,7 +44,7 @@ def test_claude_45_opus_includes_effort_beta():
         task_id=2,
         model_name=model.id,
         prompt=prompt,
-        sampling_params=SamplingParams(global_effort="medium"),
+        sampling_params=SamplingParams(effort="medium"),
     )
 
     request_json, headers = _build_anthropic_request(model, context)
@@ -54,24 +54,24 @@ def test_claude_45_opus_includes_effort_beta():
         "anthropic-beta" not in headers
         or "effort-2025-11-24" not in headers["anthropic-beta"]
     )
-    assert "thinking" not in request_json
+    assert request_json["thinking"] == {"type": "enabled", "budget_tokens": 4096}
 
 
-def test_claude_46_opus_global_effort_preserves_default_thinking():
-    """Output effort alone should leave the default thinking state untouched."""
+def test_claude_46_opus_effort_enables_adaptive_thinking():
+    """Explicit effort enables adaptive thinking."""
     model = APIModel.from_registry("claude-4.6-opus")
     prompt = Conversation().user("Ping")
     context = RequestContext(
         task_id=3,
         model_name=model.id,
         prompt=prompt,
-        sampling_params=SamplingParams(global_effort="max"),
+        sampling_params=SamplingParams(effort="max"),
     )
 
     request_json, headers = _build_anthropic_request(model, context)
 
     assert request_json.get("output_config", {}).get("effort") == "max"
-    assert "thinking" not in request_json
+    assert request_json["thinking"] == {"type": "adaptive"}
     assert "top_p" not in request_json
     assert (
         "anthropic-beta" not in headers
@@ -116,7 +116,7 @@ def test_anthropic_inference_geo_passthrough():
 if __name__ == "__main__":
     test_anthropic_thinking_budget_overrides_effort()
     test_claude_45_opus_includes_effort_beta()
-    test_claude_46_opus_global_effort_preserves_default_thinking()
+    test_claude_46_opus_effort_enables_adaptive_thinking()
     test_claude_46_opus_rejects_assistant_prefill()
     test_anthropic_inference_geo_passthrough()
     print("All tests passed!")

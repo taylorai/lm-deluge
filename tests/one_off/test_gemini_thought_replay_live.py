@@ -14,7 +14,7 @@ MODELS = ["gemini-3.8-flash", "gemini-3.8-flash-vertex"]
 async def run(model: str, stream: bool):
     client = LLMClient(
         model,
-        global_effort="high",
+        effort="high",
         max_new_tokens=2048,
         request_timeout=120,
         max_attempts=1,
@@ -59,7 +59,7 @@ async def run(model: str, stream: bool):
 async def replay(model: str):
     client = LLMClient(
         model,
-        global_effort="high",
+        effort="high",
         max_new_tokens=4096,
         request_timeout=120,
         max_attempts=1,

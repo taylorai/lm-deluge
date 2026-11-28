@@ -43,35 +43,14 @@ def test_client_allows_none_type():
     assert client.reasoning_effort == "default"
 
 
-def test_sampling_params_aliases_verbosity_to_global_effort():
-    """verbosity should populate global_effort for provider-specific builders."""
-    sp = SamplingParams(verbosity="medium")
+def test_verbosity_is_independent():
+    sp = SamplingParams(verbosity="medium", effort="low")
     assert sp.verbosity == "medium"
-    assert sp.global_effort == "medium"
-
-
-def test_sampling_params_aliases_global_effort_to_verbosity():
-    """global_effort should populate verbosity for OpenAI builders."""
-    sp = SamplingParams(global_effort="max")
-    assert sp.global_effort == "max"
-    assert sp.verbosity == "max"
-
-
-def test_client_allows_verbosity_alias():
-    """LLMClient should accept verbosity and propagate it to SamplingParams."""
-    client = LLMClient("gpt-5", verbosity="low")
+    assert sp.reasoning_effort == "low"
+    client = LLMClient("gpt-5", verbosity="low", effort="high")
     assert client.verbosity == "low"
     assert all(sp.verbosity == "low" for sp in client.sampling_params)
-    assert all(sp.global_effort == "low" for sp in client.sampling_params)
-
-
-def test_client_rejects_conflicting_output_effort_aliases():
-    """verbosity and global_effort must agree when both are provided."""
-    try:
-        LLMClient("gpt-5", verbosity="low", global_effort="high")
-        assert False, "Expected conflicting aliases to raise ValueError"
-    except ValueError as exc:
-        assert "must match" in str(exc)
+    assert all(sp.reasoning_effort == "high" for sp in client.sampling_params)
 
 
 if __name__ == "__main__":
@@ -81,8 +60,5 @@ if __name__ == "__main__":
     test_client_allows_none()
     test_client_allows_standard_values()
     test_client_allows_none_type()
-    test_sampling_params_aliases_verbosity_to_global_effort()
-    test_sampling_params_aliases_global_effort_to_verbosity()
-    test_client_allows_verbosity_alias()
-    test_client_rejects_conflicting_output_effort_aliases()
+    test_verbosity_is_independent()
     print("All tests passed!")

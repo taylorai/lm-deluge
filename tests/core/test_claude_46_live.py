@@ -83,7 +83,7 @@ async def test_effort_low():
         text = await _simple_request(
             model,
             "What color is the sky on a clear day? One word.",
-            global_effort="low",
+            effort="low",
         )
         assert text.strip(), f"[{label}] Empty completion with low effort"
         print(f"  [{label}] Low effort OK: {text.strip()[:60]}")

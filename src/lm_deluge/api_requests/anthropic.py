@@ -182,29 +182,6 @@ def _supports_ga_effort(model: APIModel) -> bool:
     return _is_claude_46_or_newer(model) or model.id == "claude-4.5-opus"
 
 
-def _anthropic_output_effort(
-    effort: str | None, model: APIModel | None = None
-) -> str | None:
-    """Map the independent global_effort/verbosity output-control parameter."""
-    if effort is None:
-        return None
-    if effort == "minimal":
-        return "low"
-    if effort == "xhigh":
-        # xhigh is a real Anthropic effort value on 4.7+; older models
-        # don't accept it, so we map it to "max" there.
-        if model is not None and ("xhigh" in model.reasoning_efforts):
-            return "xhigh"
-        return "max"
-    if effort in {"low", "medium", "high", "max"}:
-        return effort
-    return None
-
-
-def _requested_output_effort(sampling_params) -> str | None:
-    return sampling_params.verbosity or sampling_params.global_effort
-
-
 def _transform_tool_schema_for_anthropic(tool: dict) -> dict:
     """Strip Anthropic-unsupported schema constraints from tool payloads."""
     transformed_tool = dict(tool)
@@ -333,13 +310,6 @@ def _validate_always_on_thinking_context(
             "honored. Use reasoning_effort='low' for the least reasoning."
         )
 
-    requested_output_effort = _requested_output_effort(sampling_params)
-    if requested_output_effort == "none":
-        raise ValueError(
-            f"Invalid config for model '{context.model_name}': {label} "
-            "does not support output effort 'none'. Use 'low' instead."
-        )
-
 
 def _apply_thinking_binding_controls(
     model: APIModel,
@@ -408,23 +378,13 @@ def apply_anthropic_reasoning_config(
             request_json["output_config"] = {"effort": named_reasoning_effort(effort)}
         return
 
-    requested_output_effort = _requested_output_effort(sampling_params)
-    default_output_effort = (
-        "high"
-        if _supports_ga_effort(model)
-        and (
-            sampling_params.reasoning_effort != "default"
-            or sampling_params.thinking_budget is not None
-        )
-        else None
-    )
-    effort = _anthropic_output_effort(
-        requested_output_effort or default_output_effort, model=model
-    )
-    if _supports_ga_effort(model) and effort is not None:
-        request_json["output_config"] = {"effort": effort}
-    elif requested_output_effort is not None:
-        maybe_warn("WARN_GLOBAL_EFFORT_UNSUPPORTED", model_name=context.model_name)
+    if _supports_ga_effort(model) and sampling_params.reasoning_effort not in {
+        "default",
+        "none",
+    }:
+        request_json["output_config"] = {
+            "effort": named_reasoning_effort(sampling_params.reasoning_effort)
+        }
 
     # handle thinking
     if model.reasoning_model:

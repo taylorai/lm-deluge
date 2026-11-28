@@ -106,7 +106,7 @@ def test_disabled_rejected_at_high_effort():
         _expect_value_error(
             "Claude Haiku 5.5 cannot disable thinking",
             lambda effort=effort: _build_anthropic_request(
-                model, _ctx(model.id, thinking_budget=0, global_effort=effort)
+                model, _ctx(model.id, thinking_budget=0, effort=effort)
             ),
         )
 

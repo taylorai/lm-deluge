@@ -20,7 +20,7 @@ async def agent(fallback=False):
     client = LLMClient(
         PRIMARY,
         fallback_models=["gemini-3.8-flash-vertex"] if fallback else [],
-        global_effort="high",
+        effort="high",
         max_new_tokens=2048,
         request_timeout=120,
         max_attempts=2,

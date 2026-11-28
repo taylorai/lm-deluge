@@ -29,44 +29,6 @@ def _streams_text(model: APIModel, context: RequestContext) -> bool:
     return context.on_text_delta is not None and model.provider == "openai"
 
 
-def _normalize_openai_verbosity(
-    model: APIModel,
-    requested: str | None,
-    *,
-    model_name: str,
-) -> str | None:
-    if requested is None:
-        return None
-
-    if not model.supports_verbosity:
-        maybe_warn("WARN_VERBOSITY_UNSUPPORTED", model_name=model_name)
-        return None
-
-    mapped = {
-        "none": "low",
-        "minimal": "low",
-        "low": "low",
-        "medium": "medium",
-        "high": "high",
-        "xhigh": "high",
-        "max": "high",
-    }.get(requested)
-
-    if mapped is None:
-        maybe_warn("WARN_VERBOSITY_UNSUPPORTED", model_name=model_name)
-        return None
-
-    if mapped != requested:
-        maybe_warn(
-            "WARN_VERBOSITY_NORMALIZED",
-            verbosity=requested,
-            mapped_verbosity=mapped,
-            model_name=model_name,
-        )
-
-    return mapped
-
-
 def _add_idempotency_key(
     model: APIModel, context: RequestContext, headers: dict, request_json: dict
 ) -> None:
@@ -197,11 +159,7 @@ async def _build_oa_chat_request(
         if sampling_params.top_logprobs is not None:
             request_json["top_logprobs"] = sampling_params.top_logprobs
 
-    verbosity = _normalize_openai_verbosity(
-        model,
-        sampling_params.verbosity,
-        model_name=context.model_name,
-    )
+    verbosity = sampling_params.verbosity if model.supports_verbosity else None
     if verbosity is not None:
         request_json["verbosity"] = verbosity
 
@@ -460,11 +418,7 @@ async def _build_oa_responses_request(
         if sampling_params.reasoning_effort != "default":
             maybe_warn("WARN_REASONING_UNSUPPORTED", model_name=context.model_name)
 
-    verbosity = _normalize_openai_verbosity(
-        model,
-        sampling_params.verbosity,
-        model_name=context.model_name,
-    )
+    verbosity = sampling_params.verbosity if model.supports_verbosity else None
 
     # Handle structured outputs (output_schema takes precedence over json_mode)
     if context.output_schema:

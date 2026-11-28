@@ -36,9 +36,7 @@ async def _call(model: str, **kwargs):
 
 
 async def test_46_adaptive_thinking_accepted():
-    resp = await _call(
-        "claude-4.6-opus-bedrock", max_new_tokens=8_192, global_effort="low"
-    )
+    resp = await _call("claude-4.6-opus-bedrock", max_new_tokens=8_192, effort="low")
     print(f"4.6 adaptive/low: ok, completion={resp.completion[:80]!r}")
 
 

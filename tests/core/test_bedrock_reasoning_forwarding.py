@@ -1,6 +1,6 @@
 """Regression test: the Bedrock request builder must forward thinking/effort
 settings the same way the direct Anthropic builder does. Previously it silently
-dropped thinking_budget, reasoning_effort, and global_effort entirely.
+dropped thinking_budget, reasoning_effort, and effort entirely.
 
 Builds request bodies offline (no network calls).
 """

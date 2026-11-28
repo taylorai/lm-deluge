@@ -9,6 +9,7 @@ from ..api_requests.bedrock_auth import has_bedrock_auth
 from ..api_requests.context import RequestContext
 from ..config import ReasoningSupport
 from ..reasoning import normalize_reasoning_effort as normalize_reasoning_effort
+from ..warnings import maybe_warn
 from .anthropic import ANTHROPIC_MODELS
 from .arcee import ARCEE_MODELS
 
@@ -125,6 +126,11 @@ class APIModel:
         from ..api_requests.common import CLASSES
 
         self.check_reasoning_effort(context.sampling_params.reasoning_effort)
+        if (
+            context.sampling_params.verbosity is not None
+            and not self.supports_verbosity
+        ):
+            maybe_warn("WARN_VERBOSITY_UNSUPPORTED", model_name=context.model_name)
 
         api_spec = self.api_spec
         if (

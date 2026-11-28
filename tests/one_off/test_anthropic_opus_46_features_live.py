@@ -57,7 +57,7 @@ async def _live_call(
     model_name: str,
     prompt: Conversation,
     *,
-    global_effort: str | None = None,
+    effort: str | None = None,
     reasoning_effort: str | None = None,
     thinking_budget: int | None = None,
     max_new_tokens: int = 96,
@@ -69,8 +69,8 @@ async def _live_call(
         "max_new_tokens": max_new_tokens,
         "extra_body": extra_body,
     }
-    if global_effort is not None:
-        kwargs["global_effort"] = global_effort
+    if effort is not None:
+        kwargs["effort"] = effort
     if reasoning_effort is not None:
         kwargs["reasoning_effort"] = reasoning_effort
     if thinking_budget is not None:
@@ -90,13 +90,13 @@ async def test_opus_45_ga_effort_live():
     payload, headers = _build_payload(
         "claude-4.5-opus",
         prompt,
-        SamplingParams(global_effort="medium", max_new_tokens=64),
+        SamplingParams(effort="medium", max_new_tokens=64),
     )
     assert payload.get("output_config", {}).get("effort") == "medium"
     if "anthropic-beta" in headers:
         assert "effort-2025-11-24" not in headers["anthropic-beta"]
 
-    response = await _live_call("claude-4.5-opus", prompt, global_effort="medium")
+    response = await _live_call("claude-4.5-opus", prompt, effort="medium")
     assert response.completion is not None
     print("✓ Opus 4.5 GA effort live test passed")
 
@@ -108,12 +108,12 @@ async def test_opus_46_adaptive_thinking_and_max_effort_live():
     payload, _ = _build_payload(
         "claude-4.6-opus",
         prompt,
-        SamplingParams(global_effort="max", max_new_tokens=64),
+        SamplingParams(effort="max", max_new_tokens=64),
     )
     assert payload.get("output_config", {}).get("effort") == "max"
     assert payload.get("thinking") == {"type": "adaptive"}
 
-    response = await _live_call("claude-4.6-opus", prompt, global_effort="max")
+    response = await _live_call("claude-4.6-opus", prompt, effort="max")
     assert response.completion is not None
     print("✓ Opus 4.6 adaptive thinking + max effort live test passed")
 

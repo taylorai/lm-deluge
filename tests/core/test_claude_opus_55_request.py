@@ -111,10 +111,11 @@ def test_opus_55_xhigh_passes_through():
 
 def test_opus_55_rejects_disabling_thinking():
     model = APIModel.from_registry("claude-5.5-opus")
-    for kwargs in (
-        {"thinking_budget": 0},
-        {"global_effort": "none"},
-    ):
+    # Effort aliases now share reasoning normalization: none clamps to low.
+    body, _ = _build_anthropic_request(model, _ctx(model.id, effort="none"))
+    assert body["output_config"]["effort"] == "low"
+    assert body["thinking"]["type"] == "adaptive"
+    for kwargs in ({"thinking_budget": 0},):
         try:
             _build_anthropic_request(model, _ctx(model.id, **kwargs))
             raise AssertionError(f"Expected invalid Opus 5.5 config: {kwargs}")

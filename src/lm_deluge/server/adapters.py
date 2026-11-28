@@ -222,16 +222,13 @@ def anthropic_request_to_sampling_params(
     if isinstance(req.output_config, dict):
         effort = req.output_config.get("effort")
         if isinstance(effort, str):
-            params["global_effort"] = effort
+            params["reasoning_effort"] = effort
     if isinstance(req.thinking, dict):
         thinking_type = req.thinking.get("type")
         if thinking_type == "enabled":
             budget_tokens = req.thinking.get("budget_tokens")
             if isinstance(budget_tokens, int):
                 params["thinking_budget"] = budget_tokens
-        elif thinking_type == "adaptive":
-            # Preserve adaptive intent; Anthropic builder will map model-specifically.
-            params["reasoning_effort"] = "high"
         elif thinking_type == "disabled":
             params["thinking_budget"] = 0
 

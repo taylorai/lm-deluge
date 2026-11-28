@@ -54,6 +54,7 @@ from ..config import (
     ReasoningEffortValue,
     SamplingParams,
     ServiceTier,
+    normalize_effort_aliases,
 )
 from ..models import APIModel, register_model, registry
 from ..models.tinker import TINKER_API_BASE, TINKER_API_KEY_ENV_VAR
@@ -174,12 +175,7 @@ class _LLMClient(BaseModel):
     json_mode: bool = False
     max_new_tokens: int = 512
     reasoning_effort: ReasoningEffortValue | Literal["default"] = "default"
-    global_effort: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None
-    verbosity: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None
+    verbosity: Literal["low", "medium", "high"] | None = None
     thinking_budget: int | None = None
     task_budget: int | None = None
     logprobs: bool = False
@@ -346,7 +342,6 @@ class _LLMClient(BaseModel):
                         top_p=self.top_p,
                         json_mode=self.json_mode,
                         max_new_tokens=self.max_new_tokens,
-                        global_effort=self.global_effort,
                         verbosity=self.verbosity,
                         reasoning_effort=self.reasoning_effort,
                         thinking_budget=self.thinking_budget,
@@ -523,29 +518,7 @@ class _LLMClient(BaseModel):
         if not isinstance(data, dict):
             return data
 
-        if data.get("reasoning_effort") is None:
-            data["reasoning_effort"] = "default"
-
-        verbosity_present = "verbosity" in data
-        global_effort_present = "global_effort" in data
-        verbosity = data.get("verbosity")
-        global_effort = data.get("global_effort")
-
-        if (
-            verbosity_present
-            and global_effort_present
-            and verbosity is not None
-            and global_effort is not None
-            and verbosity != global_effort
-        ):
-            raise ValueError(
-                "verbosity and global_effort must match when both are provided"
-            )
-
-        if verbosity_present and not global_effort_present:
-            data["global_effort"] = verbosity
-        elif global_effort_present and not verbosity_present:
-            data["verbosity"] = global_effort
+        data = normalize_effort_aliases(data)
 
         # Process model_names - handle both strings and lists
         model_names = data.get("model_names")
@@ -617,7 +590,6 @@ class _LLMClient(BaseModel):
                     top_p=data.get("top_p", 1.0),
                     json_mode=data.get("json_mode", False),
                     max_new_tokens=data.get("max_new_tokens", 512),
-                    global_effort=data.get("global_effort", None),
                     verbosity=data.get("verbosity", None),
                     reasoning_effort=data.get("reasoning_effort", "default"),
                     thinking_budget=data.get("thinking_budget", None),
@@ -651,11 +623,6 @@ class _LLMClient(BaseModel):
 
     @model_validator(mode="after")
     def validate_client(self) -> _LLMClient:
-        if self.verbosity is None and self.global_effort is not None:
-            self.verbosity = self.global_effort
-        elif self.global_effort is None and self.verbosity is not None:
-            self.global_effort = self.verbosity
-
         if isinstance(self.model_names, str):
             self.model_names = [self.model_names]
         if any(m not in registry for m in self.model_names):
@@ -727,12 +694,6 @@ class _LLMClient(BaseModel):
                 self.name = "LLMClient"
 
         # Validate logprobs settings across all sampling params
-        for sp in self.sampling_params:
-            if sp.verbosity is None and sp.global_effort is not None:
-                sp.verbosity = sp.global_effort
-            elif sp.global_effort is None and sp.verbosity is not None:
-                sp.global_effort = sp.verbosity
-
         if self.logprobs or any(sp.logprobs for sp in self.sampling_params):
             if not all(registry[model].supports_logprobs for model in self.models):
                 raise ValueError(
@@ -2226,13 +2187,10 @@ def LLMClient(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 512,
-    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
-    global_effort: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None,
-    verbosity: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None,
+    reasoning_effort: ReasoningEffortValue | Literal["default"] | None = "default",
+    effort: ReasoningEffortValue | Literal["default"] | None = None,
+    global_effort: ReasoningEffortValue | Literal["default"] | None = None,
+    verbosity: Literal["low", "medium", "high"] | None = None,
     thinking_budget: int | None = None,
     task_budget: int | None = None,
     logprobs: bool = False,
@@ -2268,13 +2226,10 @@ def LLMClient(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 512,
-    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
-    global_effort: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None,
-    verbosity: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None,
+    reasoning_effort: ReasoningEffortValue | Literal["default"] | None = "default",
+    effort: ReasoningEffortValue | Literal["default"] | None = None,
+    global_effort: ReasoningEffortValue | Literal["default"] | None = None,
+    verbosity: Literal["low", "medium", "high"] | None = None,
     thinking_budget: int | None = None,
     task_budget: int | None = None,
     logprobs: bool = False,
@@ -2309,13 +2264,10 @@ def LLMClient(
     top_p: float = 1.0,
     json_mode: bool = False,
     max_new_tokens: int = 512,
-    reasoning_effort: ReasoningEffortValue | Literal["default"] = "default",
-    global_effort: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None,
-    verbosity: Literal[
-        "low", "medium", "high", "xhigh", "minimal", "none", "max", None
-    ] = None,
+    reasoning_effort: ReasoningEffortValue | Literal["default"] | None = "default",
+    effort: ReasoningEffortValue | Literal["default"] | None = None,
+    global_effort: ReasoningEffortValue | Literal["default"] | None = None,
+    verbosity: Literal["low", "medium", "high"] | None = None,
     thinking_budget: int | None = None,
     task_budget: int | None = None,
     logprobs: bool = False,
@@ -2378,8 +2330,17 @@ def LLMClient(
         top_p=top_p,
         json_mode=json_mode,
         max_new_tokens=max_new_tokens,
-        reasoning_effort=reasoning_effort,
-        global_effort=global_effort,
+        **normalize_effort_aliases(
+            {
+                "reasoning_effort": reasoning_effort,
+                "effort": effort,
+                **(
+                    {"global_effort": global_effort}
+                    if global_effort is not None
+                    else {}
+                ),
+            }
+        ),
         verbosity=verbosity,
         thinking_budget=thinking_budget,
         task_budget=task_budget,

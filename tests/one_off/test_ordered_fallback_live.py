@@ -32,7 +32,7 @@ async def mid_loop(fallback, responses=False, primary=PRIMARY):
     client = LLMClient(
         primary,
         fallback_models=[fallback],
-        global_effort="high",
+        effort="high",
         reasoning_effort="high",
         max_new_tokens=2048,
         max_attempts=2,
