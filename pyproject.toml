@@ -29,7 +29,7 @@ dependencies = [
 [project.optional-dependencies]
 pdf = ["pdf2image"]
 aws = ["boto3>=1.43.35", "urllib3>=2.8.0", "pathspec>=0.12.1"]
-google = ["google-auth", "cryptography>=50.0.0", "pyasn1>=0.6.4"]
+google = ["google-auth", "cryptography>=50.0.0", "pyasn1>=0.6.5"]
 docker = ["docker>=7.0.0", "requests>=2.33.0", "urllib3>=2.8.0"]
 pybubble = ["pybubble; platform_system == 'Linux' and python_version >= '3.12'"]
 full_text_search = ["tantivy>=0.21.0", "lenlp>=0.1.0"]
