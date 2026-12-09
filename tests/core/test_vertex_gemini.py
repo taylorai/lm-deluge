@@ -132,5 +132,41 @@ async def main():
     print(f"PASS: Vertex Gemini offline checks ({len(variants)} registry variants)")
 
 
+async def per_model_location():
+    # Which Vertex locations serve a model depends on the Google Cloud project
+    # (one project's API key 404s Gemini 4 on "global" but serves it on "us",
+    # while its Gemini 3 Flash Preview works only on "global"), so the location
+    # can be set per model and other models keep VERTEX_LOCATION.
+    us_host = "aiplatform.us.rep.googleapis.com"
+    global_host = "aiplatform.googleapis.com"
+    for overrides in (
+        '{"gemini-4-hydrogen-vertex": "us"}',
+        '{"gemini-4-hydrogen": ["us"]}',
+        '{"gemini-4-hydrogen-vertex": {"us": 1}}',
+    ):
+        env = {"VERTEX_API_KEY": "secret", "DELUGE_VERTEX_REGIONS_JSON": overrides}
+        with patch.dict(os.environ, env):
+            os.environ.pop("VERTEX_LOCATION", None)
+            hydrogen = VertexGeminiRequest(context("gemini-4-hydrogen-vertex"))
+            flash = VertexGeminiRequest(context("gemini-3-flash-preview-vertex"))
+            await hydrogen.build_request()
+            await flash.build_request()
+            assert hydrogen.url.startswith(f"https://{us_host}/"), hydrogen.url
+            assert flash.url.startswith(f"https://{global_host}/"), flash.url
+
+    bad = {"VERTEX_API_KEY": "secret", "DELUGE_VERTEX_REGIONS_JSON": "{not json"}
+    with patch.dict(os.environ, bad):
+        try:
+            await VertexGeminiRequest(
+                context("gemini-4-hydrogen-vertex")
+            ).build_request()
+        except ValueError as e:
+            assert "DELUGE_VERTEX_REGIONS_JSON" in str(e)
+        else:
+            raise AssertionError("malformed DELUGE_VERTEX_REGIONS_JSON was ignored")
+    print("PASS: per-model Vertex location")
+
+
 if __name__ == "__main__":
     asyncio.run(main())
+    asyncio.run(per_model_location())

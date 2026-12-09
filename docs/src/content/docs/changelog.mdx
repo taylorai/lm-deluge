@@ -5,6 +5,10 @@ description: Highlights from recent lm-deluge releases.
 
 LM Deluge iterates quickly. This page calls out the highlights from the most recent releases. For a blow-by-blow history you can always inspect `git log`, but the sections below should help you catch up quickly starting with v0.0.62.
 
+## Unreleased
+
+- **Per-model Vertex location**: `DELUGE_VERTEX_REGIONS_JSON` sets the Vertex endpoint per model, keyed by registry ID or model name, with a location, a list of locations, or weights (e.g. `'{"gemini-4-hydrogen-vertex": "us"}'`). Models without an entry keep `VERTEX_LOCATION` (default `global`). Which locations serve a model depends on the Google Cloud project, and no single location serves both Gemini 4 (404 on `global` for some projects) and `gemini-3-flash-preview` (missing on `us`). It mirrors `DELUGE_BEDROCK_REGION_WEIGHTS_JSON`. Malformed JSON raises a `ValueError` instead of silently using the default.
+
 ## 0.0.179 · 2026-11-25
 
 - **Inkling 2 Mini free tier via Tinker**: Added `inkling-2-mini-free` (`thinkingmachines/Inkling-2-Mini:peft:65536:free`), with the same capabilities as `inkling-2-mini` and $0 cost. Tinker limits the free tier to 64K context and rate-limits it, but sends no rate-limit headers, so lower `max_requests_per_minute` / `max_tokens_per_minute` if you get throttled. Prepaid accounts need a positive balance to use it. A live run passed for reasoning, images and a tool loop (`tests/one_off/test_tinker_inkling_live.py`).

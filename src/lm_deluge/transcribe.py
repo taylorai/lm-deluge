@@ -1209,7 +1209,7 @@ async def _transcribe_chunk(
             "Content-Type": mime_type,
         }
     elif is_vertex:
-        url = vertex_generate_content_url(model_info.get("model_id", model))
+        url = vertex_generate_content_url(model_info.get("model_id", model), model)
         headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
     else:
         url = f"{api_base}/audio/transcriptions"

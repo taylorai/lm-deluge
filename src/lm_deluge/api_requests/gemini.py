@@ -1,5 +1,6 @@
 import json
 import os
+import random
 import uuid
 from collections.abc import Sequence
 from typing import Any, cast
@@ -391,13 +392,45 @@ class GeminiRequest(APIRequestBase):
         )
 
 
-def vertex_generate_content_url(model_name: str) -> str:
-    """generateContent URL for a Vertex model, honoring VERTEX_LOCATION.
+def _vertex_location(model_name: str, model_id: str | None) -> str:
+    """The Vertex location for one model.
+
+    DELUGE_VERTEX_REGIONS_JSON overrides it per model, keyed by registry ID or
+    model name, with a location, a list of locations, or weights, e.g.
+    '{"gemini-4-hydrogen-vertex": "us"}'. Which locations serve a model
+    depends on the Google Cloud project, so one VERTEX_LOCATION can't fit
+    every model. Without an override: VERTEX_LOCATION, then "global".
+    """
+    raw = os.getenv("DELUGE_VERTEX_REGIONS_JSON", "").strip()
+    if raw:
+        try:
+            overrides = json.loads(raw)
+        except json.JSONDecodeError as e:
+            raise ValueError("DELUGE_VERTEX_REGIONS_JSON is not valid JSON") from e
+        if not isinstance(overrides, dict):
+            raise ValueError("DELUGE_VERTEX_REGIONS_JSON must be a JSON object")
+        choice = overrides.get(model_id) if model_id else None
+        if choice is None:
+            choice = overrides.get(model_name)
+        if isinstance(choice, str) and choice:
+            return choice.lower()
+        if isinstance(choice, list) and choice:
+            return random.choice(choice).lower()
+        if isinstance(choice, dict) and choice:
+            regions = list(choice)
+            return random.choices(regions, weights=[choice[r] for r in regions])[
+                0
+            ].lower()
+    return os.getenv("VERTEX_LOCATION", "global").lower()
+
+
+def vertex_generate_content_url(model_name: str, model_id: str | None = None) -> str:
+    """generateContent URL for a Vertex model (location: see _vertex_location).
 
     API-key requests omit the project (Vertex derives it from the key).
     Live-verified for "global" and "us"; regional endpoints are untested.
     """
-    location = os.getenv("VERTEX_LOCATION", "global").lower()
+    location = _vertex_location(model_name, model_id)
     if location == "global":
         base = "https://aiplatform.googleapis.com"
     elif location in {"us", "eu"}:
@@ -409,7 +442,7 @@ def vertex_generate_content_url(model_name: str) -> str:
 
 class VertexGeminiRequest(GeminiRequest):
     async def build_request(self):
-        self.url = vertex_generate_content_url(self.model.name)
+        self.url = vertex_generate_content_url(self.model.name, self.model.id)
         if self.context.on_text_delta is not None:
             self.url = (
                 self.url.removesuffix(":generateContent")
