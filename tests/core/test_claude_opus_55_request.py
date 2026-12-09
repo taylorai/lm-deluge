@@ -1,6 +1,7 @@
 """Tests for Claude Opus 5.5 registry and request building."""
 
 import asyncio
+import math
 import os
 
 from lm_deluge.api_requests.anthropic import (
@@ -46,10 +47,12 @@ def test_opus_55_registered():
     for model_id, name in OPUS_55_MODELS.items():
         model = APIModel.from_registry(model_id)
         assert model.name == name
-        assert model.input_cost == 4.0
-        assert model.cached_input_cost == 0.20
-        assert model.cache_write_cost == 5.0
-        assert model.output_cost == 20.0
+        # US-region Bedrock endpoints cost 10% more than list price.
+        premium = 1.1 if name.startswith("us.") else 1.0
+        assert math.isclose(model.input_cost, 4.0 * premium)
+        assert math.isclose(model.cached_input_cost, 0.2 * premium)
+        assert math.isclose(model.cache_write_cost, 5.0 * premium)
+        assert math.isclose(model.output_cost, 20.0 * premium)
         assert model.reasoning_model
         assert model.supports_json
         assert model.supports_images

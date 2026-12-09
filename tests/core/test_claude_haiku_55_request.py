@@ -1,6 +1,7 @@
 """Offline registry and request tests for Claude Haiku 5.5."""
 
 import asyncio
+import math
 import os
 
 from lm_deluge import LLMClient
@@ -49,10 +50,12 @@ def test_registry_and_aliases():
     for model_id, wire_name in HAIKU_55_MODELS.items():
         model = APIModel.from_registry(model_id)
         assert model.name == wire_name
-        assert model.input_cost == 0.10
-        assert model.cached_input_cost == 0.01
-        assert model.cache_write_cost == 0.125
-        assert model.output_cost == 0.50
+        # US-region Bedrock endpoints cost 10% more than list price.
+        premium = 1.1 if wire_name.startswith("us.") else 1.0
+        assert math.isclose(model.input_cost, 0.1 * premium)
+        assert math.isclose(model.cached_input_cost, 0.01 * premium)
+        assert math.isclose(model.cache_write_cost, 0.125 * premium)
+        assert math.isclose(model.output_cost, 0.5 * premium)
         assert model.reasoning_model and model.supports_json and model.supports_images
         assert ("xhigh" in model.reasoning_efforts) and (
             "max" in model.reasoning_efforts

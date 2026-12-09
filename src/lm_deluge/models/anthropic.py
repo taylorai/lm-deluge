@@ -35,7 +35,7 @@ ANTHROPIC_MODELS = {
         "supports_json": True,
         "api_spec": "anthropic",
         "input_cost": 2.0,
-        "cached_input_cost": 0.20,
+        "cached_input_cost": 0.10,
         "cache_write_cost": 2.5,
         "output_cost": 10.0,
         "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
@@ -223,7 +223,7 @@ ANTHROPIC_MODELS = {
         "input_cost": 1.0,
         "cached_input_cost": 0.10,
         "cache_write_cost": 1.25,
-        "output_cost": 3.0,
+        "output_cost": 5.0,
         "reasoning_efforts": ["none", "low", "medium", "high"],
     },
     "claude-4.5-sonnet": {

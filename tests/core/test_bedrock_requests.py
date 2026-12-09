@@ -321,8 +321,8 @@ def test_bedrock_claude_sonnet_5_registered():
         "us-west-1",
         "us-west-2",
     ]
-    assert model.input_cost == 2.0
-    assert model.output_cost == 10.0
+    assert model.input_cost == 2.2
+    assert model.output_cost == 11.0
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
@@ -351,8 +351,8 @@ def test_bedrock_claude_opus_5_registered():
         "us-west-1",
         "us-west-2",
     ]
-    assert model.input_cost == 5.0
-    assert model.output_cost == 25.0
+    assert model.input_cost == 5.5
+    assert model.output_cost == 27.5
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
@@ -433,8 +433,8 @@ def test_bedrock_claude_fable_5_registered():
         "us-west-1",
         "us-west-2",
     ]
-    assert model.input_cost == 10.0
-    assert model.output_cost == 50.0
+    assert model.input_cost == 11.0
+    assert model.output_cost == 55.0
     assert model.reasoning_model
     assert model.supports_json
     assert model.supports_images
@@ -463,10 +463,10 @@ def test_bedrock_claude_fable_51_registered():
         "us-west-1",
         "us-west-2",
     ]
-    assert model.input_cost == 10.0
-    assert model.cached_input_cost == 0.25
-    assert model.cache_write_cost == 12.5
-    assert model.output_cost == 50.0
+    assert model.input_cost == 11.0
+    assert model.cached_input_cost == 0.275
+    assert model.cache_write_cost == 13.75
+    assert model.output_cost == 55.0
     assert model.reasoning_model
     assert "xhigh" in model.reasoning_efforts
     assert "max" in model.reasoning_efforts
@@ -506,10 +506,10 @@ def test_bedrock_claude_fable_52_registered():
         "us-west-1",
         "us-west-2",
     ]
-    assert model.input_cost == 8.0
-    assert model.cached_input_cost == 0.20
-    assert model.cache_write_cost == 10.0
-    assert model.output_cost == 40.0
+    assert model.input_cost == 8.8
+    assert model.cached_input_cost == 0.22
+    assert model.cache_write_cost == 11.0
+    assert model.output_cost == 44.0
     assert model.reasoning_model
     assert "xhigh" in model.reasoning_efforts
     assert "max" in model.reasoning_efforts
