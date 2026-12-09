@@ -2128,13 +2128,18 @@ class _LLMClient(BaseModel):
         if len(self.models) != 1:
             raise ValueError("Batch jobs can only be submitted with a single model.")
         model = self.models[0]
+        # Dispatch on the provider, not the wire format: many providers speak
+        # the OpenAI or Anthropic format, but only the first-party batch APIs
+        # are implemented. Matching on api_spec would upload e.g. Sail or
+        # Together prompts to OpenAI's Batch API.
+        provider = registry[model].provider
         api_spec = registry[model].api_spec
 
-        if api_spec == "openai":
+        if provider == "openai":
             return await submit_batches_oa(
                 model, self.sampling_params[0], prompts, batch_size=batch_size
             )
-        elif api_spec == "anthropic":
+        elif provider == "anthropic" and api_spec == "anthropic":
             return await submit_batches_anthropic(
                 model,
                 self.sampling_params[0],
@@ -2142,7 +2147,7 @@ class _LLMClient(BaseModel):
                 cache=cache,
                 batch_size=batch_size,
             )
-        elif api_spec == "gemini":
+        elif provider == "google" and api_spec == "gemini":
             return await submit_batches_gemini(
                 model,
                 self.sampling_params[0],
@@ -2150,7 +2155,11 @@ class _LLMClient(BaseModel):
                 batch_size=batch_size,
             )
         else:
-            raise ValueError(f"Batch processing not supported for API spec: {api_spec}")
+            raise ValueError(
+                f"Batch processing is not supported for model '{model}' "
+                f"(provider '{provider}'). Batches are only supported for "
+                "OpenAI, Anthropic, and Gemini models."
+            )
 
     async def wait_for_batch_job(
         self, batch_ids: list[str], provider: Literal["anthropic", "openai", "gemini"]
