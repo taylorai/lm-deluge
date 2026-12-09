@@ -312,7 +312,7 @@ def create_app(policy: ProxyModelPolicy | None = None) -> FastAPI:
 
             # Convert request to lm-deluge types
             conversation = anthropic_request_to_conversation(req)
-            sampling_params = anthropic_request_to_sampling_params(req)
+            sampling_params = anthropic_request_to_sampling_params(req, api_model)
             output_schema = anthropic_request_to_output_schema(req)
 
             # Convert tools if provided

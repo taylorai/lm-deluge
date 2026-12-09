@@ -83,7 +83,7 @@ ANTHROPIC_MODELS = {
         "cached_input_cost": 0.20,
         "cache_write_cost": 2.5,
         "output_cost": 10.0,
-        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
     },
     "claude-fable-5": {

@@ -218,7 +218,7 @@ class APIResponse:
             id=data.get("id", random.randint(0, 1_000_000_000)),
             model_internal=data["model_internal"],
             prompt=Conversation.from_log(data["prompt"]),
-            sampling_params=SamplingParams(**data["sampling_params"]),
+            sampling_params=SamplingParams.from_serialized(data["sampling_params"]),
             status_code=data["status_code"],
             is_error=data["is_error"],
             error_message=data["error_message"],

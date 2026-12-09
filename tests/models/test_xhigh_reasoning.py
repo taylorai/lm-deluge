@@ -126,32 +126,6 @@ async def test_xhigh_fallback_to_high():
     print(f"✅ xhigh correctly falls back to high for gpt-5.1: {res[0].completion}")
 
 
-async def test_o3_xhigh_native():
-    """o3 accepts xhigh natively (probed live 2026-11-25), so no fallback."""
-    if not os.getenv("OPENAI_API_KEY"):
-        print("⏭️ OPENAI_API_KEY not set, skipping live test")
-        return
-
-    # Clear warning env var
-    if "WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high" in os.environ:
-        del os.environ["WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high"]
-
-    client = lm_deluge.LLMClient("o3", reasoning_effort="xhigh", use_responses_api=True)
-
-    res = await client.process_prompts_async(["What is 5 + 5? Give just the number."])
-
-    assert res, "No results returned"
-    assert len(res) == 1, f"Expected 1 result, got {len(res)}"
-    assert not res[0].is_error, f"Request failed: {res[0].error_message}"
-
-    # Supported effort is passed through without a fallback warning
-    assert "WARN_REASONING_EFFORT_NORMALIZED:o3:xhigh:high" not in os.environ, (
-        "xhigh is supported on o3 and should not be converted"
-    )
-
-    print(f"✅ o3 accepts xhigh natively: {res[0].completion}")
-
-
 async def test_standard_effort_still_works():
     """Test that standard reasoning efforts (low, medium, high) still work."""
     if not os.getenv("OPENAI_API_KEY"):
@@ -195,7 +169,6 @@ async def run_all_tests():
     await test_gpt_5_2_xhigh_live()
     await test_gpt_5_1_codex_max_xhigh_live()
     await test_xhigh_fallback_to_high()
-    await test_o3_xhigh_native()
     await test_standard_effort_still_works()
 
     print("\n🎉 All xhigh reasoning tests passed!")

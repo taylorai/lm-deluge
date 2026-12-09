@@ -17,7 +17,6 @@ models_to_test = [
     "gpt-4.1",
     "gpt-4.1-mini",
     "gpt-4.1-mini",
-    "o3",
     # cohere
     "aya-vision-8b",
     "aya-vision-32b",

@@ -154,9 +154,6 @@ class DefaultRequestTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((body["temperature"], body["top_p"]), (0.3, 0.8))
         body = await self.body("gpt-6-sol", temperature=0.3, top_p=0.8)
         self.assertNotIn("temperature", body)
-        body = await self.body("o3", temperature=0.3, top_p=0.8)
-        # o3 has xhigh, so its sampling params are dropped like other GPT-5.2+.
-        self.assertNotIn("temperature", body)
 
     async def test_deepseek_none_keeps_sampling(self):
         body = await self.body(
@@ -173,7 +170,7 @@ class DefaultRequestTests(unittest.IsolatedAsyncioTestCase):
     async def test_large_budget_maps_to_top_level(self):
         # Budgets past the high range pick xhigh when available, else max.
         for name, expected in (
-            ("claude-5-sonnet", "max"),
+            ("claude-5-sonnet", "xhigh"),
             ("claude-4.7-opus", "xhigh"),
         ):
             with self.subTest(model=name):

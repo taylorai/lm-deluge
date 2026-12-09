@@ -378,10 +378,21 @@ def apply_anthropic_reasoning_config(
             request_json["output_config"] = {"effort": named_reasoning_effort(effort)}
         return
 
-    if _supports_ga_effort(model) and sampling_params.reasoning_effort not in {
-        "default",
-        "none",
-    }:
+    # A thinking_budget takes priority over reasoning_effort. On models that
+    # translate budgets into adaptive thinking + effort (4.7+, Sonnet 5 family,
+    # Haiku 5.5), the translation below sets the effort itself, so deriving one
+    # here would conflict with it (e.g. effort "max" alongside a zero budget's
+    # disabled thinking, which those models reject).
+    budget_sets_effort = (
+        model.reasoning_model
+        and sampling_params.thinking_budget is not None
+        and _removes_manual_thinking_budget(model)
+    )
+    if (
+        _supports_ga_effort(model)
+        and not budget_sets_effort
+        and sampling_params.reasoning_effort not in {"default", "none"}
+    ):
         request_json["output_config"] = {
             "effort": named_reasoning_effort(sampling_params.reasoning_effort)
         }

@@ -103,15 +103,16 @@ def test_thinking_off_and_budget_translation():
     assert "budget_tokens" not in budget["thinking"]
 
 
-def test_disabled_rejected_at_high_effort():
+def test_zero_budget_wins_over_high_effort():
+    # thinking_budget takes priority: a zero budget disables thinking and drops
+    # the effort, which Haiku 5.5 would otherwise reject at xhigh/max.
     model = APIModel.from_registry("claude-5.5-haiku")
     for effort in ("xhigh", "max"):
-        _expect_value_error(
-            "Claude Haiku 5.5 cannot disable thinking",
-            lambda effort=effort: _build_anthropic_request(
-                model, _ctx(model.id, thinking_budget=0, effort=effort)
-            ),
+        body, _ = _build_anthropic_request(
+            model, _ctx(model.id, thinking_budget=0, effort=effort)
         )
+        assert body["thinking"] == {"type": "disabled"}
+        assert "output_config" not in body
 
 
 def test_prefill_rejected():
@@ -156,7 +157,7 @@ async def run_all_tests():
     test_registry_and_aliases()
     test_adaptive_effort_and_sampling_omitted()
     test_thinking_off_and_budget_translation()
-    test_disabled_rejected_at_high_effort()
+    test_zero_budget_wins_over_high_effort()
     test_prefill_rejected()
     await test_bedrock_request()
     test_ephemeral_warning_rejected()

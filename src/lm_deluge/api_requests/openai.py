@@ -44,7 +44,19 @@ def _add_idempotency_key(
 
 
 def _is_openai_model(model: APIModel) -> bool:
-    """OpenAI's own models, served directly or through Azure or Bedrock."""
+    """OpenAI's own models, served directly or through Azure or Bedrock.
+
+    Used to decide whether to drop temperature/top_p for reasoning requests.
+    This is a heuristic on provider + deployed model name, and it misses custom
+    registrations (provider left blank) and Azure deployments with arbitrary
+    names, which then keep sampling params OpenAI may reject. Keying on
+    `reasoning_model` alone would be worse: many non-OpenAI reasoning models
+    (DeepSeek, Grok, gpt-oss hosts, Tinker) accept sampling params, and
+    dropping them there silently ignores the caller's settings. The real fix
+    would be an explicit per-model capability flag (e.g. "rejects sampling
+    params while reasoning"); until then, custom OpenAI registrations should
+    set provider="openai" with the real model name.
+    """
     base_name = model.name.rsplit("openai.", 1)[-1]
     return model.provider in {"openai", "azure", "bedrock"} and base_name.startswith(
         ("gpt-", "o1", "o3", "o4")

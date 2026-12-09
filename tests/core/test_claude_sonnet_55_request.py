@@ -114,19 +114,17 @@ def test_between_tools_for_zero_budget():
         )
 
 
-def test_between_tools_rejects_high_output_effort():
+def test_zero_budget_wins_over_high_output_effort():
+    # thinking_budget takes priority: a zero budget sends between_tools and
+    # drops the effort, which Sonnet 5.5 would otherwise reject at xhigh/max.
     model = APIModel.from_registry("claude-5.5-sonnet")
     for output_param in ("effort", "reasoning_effort"):
         for effort in ("xhigh", "max"):
-            _expect_value_error(
-                "cannot turn thinking off",
-                lambda output_param=output_param, effort=effort: (
-                    _build_anthropic_request(
-                        model,
-                        _ctx(model.id, thinking_budget=0, **{output_param: effort}),
-                    )
-                ),
+            body, _ = _build_anthropic_request(
+                model, _ctx(model.id, thinking_budget=0, **{output_param: effort})
             )
+            assert body["thinking"] == {"type": "between_tools"}
+            assert "output_config" not in body
 
 
 def test_passthrough_disabled_thinking_and_forced_tools_rejected():
@@ -198,7 +196,7 @@ async def run_all_tests():
     test_sonnet_version_detection()
     test_direct_adaptive_binding_controls()
     test_between_tools_for_zero_budget()
-    test_between_tools_rejects_high_output_effort()
+    test_zero_budget_wins_over_high_output_effort()
     test_passthrough_disabled_thinking_and_forced_tools_rejected()
     test_sampling_params_omitted_and_task_budget_beta()
     await test_bedrock_request()

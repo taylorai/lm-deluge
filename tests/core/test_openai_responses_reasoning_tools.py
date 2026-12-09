@@ -15,7 +15,7 @@ from lm_deluge.tool import Tool
 
 
 async def dump_first_response():
-    """Make a single API call to o3 with tool and dump the raw response."""
+    """Make a single API call to gpt-5-mini with tool and dump the raw response."""
     if not os.getenv("OPENAI_API_KEY"):
         print("OPENAI_API_KEY not set, skipping")
         return
@@ -29,7 +29,7 @@ async def dump_first_response():
     }
 
     request_body = {
-        "model": "o3",
+        "model": "gpt-5-mini",
         "input": [
             {
                 "role": "user",
@@ -71,7 +71,7 @@ async def dump_first_response():
 
 
 async def test_o4_mini_with_tool():
-    """Test o3 model with tool using Responses API - reproduces 400 error"""
+    """Test gpt-5-mini with tool using Responses API - reproduces 400 error"""
     if not os.getenv("OPENAI_API_KEY"):
         print("OPENAI_API_KEY not set, skipping test")
         return True
@@ -84,7 +84,7 @@ async def test_o4_mini_with_tool():
 
     # Use non-background mode to get the full error response body
     client = LLMClient(
-        "o3",
+        "gpt-5-mini",
         use_responses_api=True,
         background=False,  # Use non-background to get error details
         request_timeout=180,
@@ -111,7 +111,7 @@ async def test_o4_mini_with_tool():
 
 
 async def test_o3_with_tool():
-    """Test o3 model with tool using Responses API - reproduces 400 error"""
+    """Test gpt-5-mini with tool using Responses API - reproduces 400 error"""
     if not os.getenv("OPENAI_API_KEY"):
         print("OPENAI_API_KEY not set, skipping test")
         return True
@@ -124,7 +124,7 @@ async def test_o3_with_tool():
 
     # Use non-background mode to get the full error response body
     client = LLMClient(
-        "o3",
+        "gpt-5-mini",
         use_responses_api=True,
         background=False,  # Use non-background to get error details
         request_timeout=180,
@@ -204,33 +204,33 @@ async def main():
         traceback.print_exc()
         results["gpt-4.1-mini"] = f"ERROR: {e}"
 
-    # Test o3 (reasoning model)
+    # Test gpt-5-mini (reasoning model)
     print("\n" + "=" * 60)
     print("TEST: O4-mini with Tool (reasoning model)")
     print("=" * 60)
     try:
         passed = await test_o4_mini_with_tool()
-        results["o3"] = "PASS" if passed else "FAIL"
+        results["gpt-5-mini"] = "PASS" if passed else "FAIL"
     except Exception as e:
         print(f"EXCEPTION: {type(e).__name__}: {e}")
         import traceback
 
         traceback.print_exc()
-        results["o3"] = f"ERROR: {e}"
+        results["gpt-5-mini"] = f"ERROR: {e}"
 
-    # Test o3 (reasoning model)
+    # Test gpt-5-mini (reasoning model)
     print("\n" + "=" * 60)
     print("TEST: O3 with Tool (reasoning model)")
     print("=" * 60)
     try:
         passed = await test_o3_with_tool()
-        results["o3"] = "PASS" if passed else "FAIL"
+        results["gpt-5-mini"] = "PASS" if passed else "FAIL"
     except Exception as e:
         print(f"EXCEPTION: {type(e).__name__}: {e}")
         import traceback
 
         traceback.print_exc()
-        results["o3"] = f"ERROR: {e}"
+        results["gpt-5-mini"] = f"ERROR: {e}"
 
     # Summary
     print("\n" + "=" * 60)

@@ -406,7 +406,7 @@ def test_bedrock_claude_opus_5_reasoning_policy():
     # Disabled thinking no longer invents a high output effort.
     assert "output_config" not in disabled_body
 
-    invalid_context = RequestContext(
+    zero_budget_context = RequestContext(
         task_id=1,
         model_name=model.id,
         prompt=_make_prompt(),
@@ -415,11 +415,12 @@ def test_bedrock_claude_opus_5_reasoning_policy():
             effort="max",
         ),
     )
-    try:
-        asyncio.run(_build_anthropic_bedrock_request(model, invalid_context))
-        assert False, "Expected disabled thinking at max effort to be rejected"
-    except ValueError as exc:
-        assert "cannot disable thinking" in str(exc).lower()
+    # thinking_budget takes priority: the effort is dropped, not rejected.
+    zero_body, _, _, _, _ = asyncio.run(
+        _build_anthropic_bedrock_request(model, zero_budget_context)
+    )
+    assert zero_body["thinking"] == {"type": "disabled"}
+    assert "output_config" not in zero_body
 
 
 def test_bedrock_claude_fable_5_registered():

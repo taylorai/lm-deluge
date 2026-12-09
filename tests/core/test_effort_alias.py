@@ -164,12 +164,36 @@ def test_anthropic_effort():
 
 
 def test_proxy_adaptive_default():
+    # Adaptive with no effort keeps thinking on for models that don't think by
+    # default (Claude 4.6-4.8), and stays at the provider default otherwise.
+    for model_id, expected in (
+        ("claude-4.6-opus", "high"),
+        ("claude-4.7-opus", "high"),
+        ("claude-5-opus", "default"),
+        ("claude-fable-5", "default"),
+    ):
+        model = APIModel.from_registry(model_id)
+        req = AnthropicMessagesRequest(
+            model=model.name, max_tokens=64, messages=[], thinking={"type": "adaptive"}
+        )
+        params = anthropic_request_to_sampling_params(req, model)
+        assert params.reasoning_effort == expected, (model_id, params)
+        context = RequestContext(
+            task_id=0,
+            model_name=model_id,
+            prompt=Conversation().user("hi"),
+            sampling_params=params,
+        )
+        body, _ = _build_anthropic_request(model, context)
+        assert body["thinking"]["type"] == "adaptive", (model_id, body)
+
     for thinking in ({"type": "adaptive"}, {"type": "disabled"}):
         req = AnthropicMessagesRequest(
             model="claude-opus-4-6", max_tokens=64, messages=[], thinking=thinking
         )
         params = anthropic_request_to_sampling_params(req)
-        assert params.reasoning_effort == "default"
+        expected = "high" if thinking["type"] == "adaptive" else "default"
+        assert params.reasoning_effort == expected
         req.output_config = {"effort": "low"}
         params = anthropic_request_to_sampling_params(req)
         assert params.reasoning_effort == "low"

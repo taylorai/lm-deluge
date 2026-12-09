@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import warnings
 from unittest.mock import patch
 
 from lm_deluge.api_requests.context import RequestContext
@@ -154,16 +155,35 @@ async def per_model_location():
             assert hydrogen.url.startswith(f"https://{us_host}/"), hydrogen.url
             assert flash.url.startswith(f"https://{global_host}/"), flash.url
 
-    bad = {"VERTEX_API_KEY": "secret", "DELUGE_VERTEX_REGIONS_JSON": "{not json"}
-    with patch.dict(os.environ, bad):
-        try:
-            await VertexGeminiRequest(
-                context("gemini-4-hydrogen-vertex")
-            ).build_request()
-        except ValueError as e:
-            assert "DELUGE_VERTEX_REGIONS_JSON" in str(e)
-        else:
-            raise AssertionError("malformed DELUGE_VERTEX_REGIONS_JSON was ignored")
+    # Invalid config is ignored as a whole with a warning; every model then
+    # uses VERTEX_LOCATION (default global) instead of failing the request.
+    for bad_json in (
+        "{not json",
+        '["us"]',
+        '{"gemini-4-hydrogen-vertex": []}',
+        '{"gemini-4-hydrogen-vertex": ""}',
+        '{"gemini-4-hydrogen-vertex": 42}',
+        '{"gemini-4-hydrogen-vertex": ["us", 42]}',
+        '{"gemini-4-hydrogen-vertex": {"us": -1, "eu": 2}}',
+        '{"gemini-4-hydrogen-vertex": {"us": 0}}',
+        '{"gemini-4-hydrogen-vertex": {"us": true}}',
+        '{"gemini-4-hydrogen-vertex": "us", "gemini-3-flash-preview": []}',
+    ):
+        env = {"VERTEX_API_KEY": "secret", "DELUGE_VERTEX_REGIONS_JSON": bad_json}
+        with patch.dict(os.environ, env), warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            os.environ.pop("VERTEX_LOCATION", None)
+            hydrogen = VertexGeminiRequest(context("gemini-4-hydrogen-vertex"))
+            await hydrogen.build_request()
+            assert hydrogen.url.startswith(f"https://{global_host}/"), (
+                bad_json,
+                hydrogen.url,
+            )
+            messages = [str(x.message) for x in w]
+            assert any("DELUGE_VERTEX_REGIONS_JSON" in m for m in messages), (
+                bad_json,
+                messages,
+            )
     print("PASS: per-model Vertex location")
 
 

@@ -78,9 +78,13 @@ def test_opus_5_effort_ladder_passes_through():
         assert body["output_config"]["effort"] == effort
 
 
-def test_opus_5_rejects_disabled_thinking_at_xhigh_or_max():
+def test_opus_5_zero_budget_wins_over_high_effort():
+    # thinking_budget takes priority, so the effort is dropped instead of
+    # producing disabled thinking at xhigh/max (which Opus 5 rejects).
     for effort in ("xhigh", "max"):
-        _assert_invalid(thinking_budget=0, effort=effort)
+        body, _ = _build(thinking_budget=0, effort=effort)
+        assert body["thinking"] == {"type": "disabled"}
+        assert "output_config" not in body
 
 
 def test_opus_5_validates_extra_body_after_merge():
@@ -157,7 +161,7 @@ if __name__ == "__main__":
     test_opus_5_unspecified_reasoning_uses_lm_deluge_default()
     test_opus_5_zero_budget_disables_thinking_without_effort()
     test_opus_5_effort_ladder_passes_through()
-    test_opus_5_rejects_disabled_thinking_at_xhigh_or_max()
+    test_opus_5_zero_budget_wins_over_high_effort()
     test_opus_5_validates_extra_body_after_merge()
     test_opus_5_legacy_budget_translates_to_effort()
     test_opus_5_zero_budget_disables_thinking()

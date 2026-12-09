@@ -520,7 +520,7 @@ BEDROCK_MODELS = {
         "cache_write_cost": 2.75,
         "output_cost": 11.0,
         "supports_json": True,
-        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
     },
     "claude-5-sonnet-bedrock-global": {
@@ -535,7 +535,7 @@ BEDROCK_MODELS = {
         "cache_write_cost": 2.5,
         "output_cost": 10.0,
         "supports_json": True,
-        "reasoning_efforts": ["none", "low", "medium", "high", "max"],
+        "reasoning_efforts": ["none", "low", "medium", "high", "xhigh", "max"],
         "supports_images": True,
     },
     "claude-fable-5-bedrock": {

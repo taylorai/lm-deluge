@@ -7,8 +7,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from lm_deluge.api_requests.anthropic import _thinks_by_default
 from lm_deluge.api_requests.response import APIResponse
 from lm_deluge.config import SamplingParams
+from lm_deluge.models import APIModel
 from lm_deluge.prompt import Conversation, Text, ThoughtSignature, Thinking, ToolCall
 from lm_deluge.tool import Tool
 
@@ -209,8 +211,13 @@ def anthropic_request_to_conversation(req: AnthropicMessagesRequest) -> Conversa
 
 def anthropic_request_to_sampling_params(
     req: AnthropicMessagesRequest,
+    api_model: APIModel | None = None,
 ) -> SamplingParams:
-    """Extract SamplingParams from Anthropic request."""
+    """Extract SamplingParams from Anthropic request.
+
+    ``api_model`` is the model the request is routed to; it decides how an
+    adaptive-thinking request with no effort is forwarded.
+    """
     params: dict[str, Any] = {
         "max_new_tokens": req.max_tokens,
     }
@@ -229,6 +236,14 @@ def anthropic_request_to_sampling_params(
             budget_tokens = req.thinking.get("budget_tokens")
             if isinstance(budget_tokens, int):
                 params["thinking_budget"] = budget_tokens
+        elif thinking_type == "adaptive" and "reasoning_effort" not in params:
+            # lm-deluge only turns adaptive thinking on when an effort is set,
+            # so for models that don't think by default (Claude 4.6-4.8, and
+            # non-Claude targets) forward it as "high", the Claude API's
+            # default effort, which behaves the same as adaptive with no effort.
+            # Models that think by default keep the provider default instead.
+            if api_model is None or not _thinks_by_default(api_model):
+                params["reasoning_effort"] = "high"
         elif thinking_type == "disabled":
             params["thinking_budget"] = 0
 

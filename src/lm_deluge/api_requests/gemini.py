@@ -1,7 +1,10 @@
+import functools
 import json
+import math
 import os
 import random
 import uuid
+import warnings
 from collections.abc import Sequence
 from typing import Any, cast
 
@@ -392,6 +395,67 @@ class GeminiRequest(APIRequestBase):
         )
 
 
+def _invalid_vertex_override(choice: object) -> str | None:
+    """Why one DELUGE_VERTEX_REGIONS_JSON value is unusable, or None if valid."""
+    if isinstance(choice, str):
+        return None if choice.strip() else "an empty location"
+    if isinstance(choice, list):
+        if not choice:
+            return "an empty list"
+        if not all(isinstance(r, str) and r.strip() for r in choice):
+            return "a list with a non-string or empty location"
+        return None
+    if isinstance(choice, dict):
+        if not choice:
+            return "an empty weights object"
+        weights = list(choice.values())
+        if not all(isinstance(r, str) and r.strip() for r in choice):
+            return "an empty location in weights"
+        if not all(
+            isinstance(w, (int, float))
+            and not isinstance(w, bool)
+            and math.isfinite(w)
+            and w >= 0
+            for w in weights
+        ):
+            return "weights that aren't finite non-negative numbers"
+        if sum(weights) <= 0:
+            return "weights that sum to zero"
+        return None
+    return f"a {type(choice).__name__} instead of a location, list or weights"
+
+
+@functools.lru_cache(maxsize=8)
+def _vertex_overrides(raw: str) -> dict:
+    """Parse DELUGE_VERTEX_REGIONS_JSON. Anything invalid is ignored as a whole,
+    with a warning (once per value), so requests fall back to VERTEX_LOCATION
+    instead of failing or silently using part of a malformed config."""
+    try:
+        overrides = json.loads(raw)
+    except json.JSONDecodeError as e:
+        problem = f"is not valid JSON ({e.msg})"
+    else:
+        if not isinstance(overrides, dict):
+            problem = "must be a JSON object mapping models to locations"
+        else:
+            problem = next(
+                (
+                    f"maps {key!r} to {reason}"
+                    for key, value in overrides.items()
+                    if (reason := _invalid_vertex_override(value))
+                ),
+                None,
+            )
+            if problem is None:
+                return overrides
+    warnings.warn(
+        f"Ignoring DELUGE_VERTEX_REGIONS_JSON: it {problem}. "
+        "Using VERTEX_LOCATION (default 'global') for every model.",
+        stacklevel=2,
+    )
+    return {}
+
+
 def _vertex_location(model_name: str, model_id: str | None) -> str:
     """The Vertex location for one model.
 
@@ -399,28 +463,22 @@ def _vertex_location(model_name: str, model_id: str | None) -> str:
     model name, with a location, a list of locations, or weights, e.g.
     '{"gemini-4-hydrogen-vertex": "us"}'. Which locations serve a model
     depends on the Google Cloud project, so one VERTEX_LOCATION can't fit
-    every model. Without an override: VERTEX_LOCATION, then "global".
+    every model. Without an override (or with an invalid one, which is ignored
+    with a warning): VERTEX_LOCATION, then "global".
     """
     raw = os.getenv("DELUGE_VERTEX_REGIONS_JSON", "").strip()
-    if raw:
-        try:
-            overrides = json.loads(raw)
-        except json.JSONDecodeError as e:
-            raise ValueError("DELUGE_VERTEX_REGIONS_JSON is not valid JSON") from e
-        if not isinstance(overrides, dict):
-            raise ValueError("DELUGE_VERTEX_REGIONS_JSON must be a JSON object")
-        choice = overrides.get(model_id) if model_id else None
-        if choice is None:
-            choice = overrides.get(model_name)
-        if isinstance(choice, str) and choice:
-            return choice.lower()
-        if isinstance(choice, list) and choice:
-            return random.choice(choice).lower()
-        if isinstance(choice, dict) and choice:
-            regions = list(choice)
-            return random.choices(regions, weights=[choice[r] for r in regions])[
-                0
-            ].lower()
+    overrides = _vertex_overrides(raw) if raw else {}
+    choice = overrides.get(model_id) if model_id else None
+    if choice is None:
+        choice = overrides.get(model_name)
+    if isinstance(choice, str):
+        return choice.strip().lower()
+    if isinstance(choice, list):
+        return random.choice(choice).strip().lower()
+    if isinstance(choice, dict):
+        regions = list(choice)
+        weights = [choice[r] for r in regions]
+        return random.choices(regions, weights=weights)[0].strip().lower()
     return os.getenv("VERTEX_LOCATION", "global").lower()
 
 

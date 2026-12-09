@@ -99,3 +99,24 @@ class SamplingParams(BaseModel):
     @classmethod
     def normalize_reasoning_aliases(cls, data):
         return normalize_effort_aliases(data)
+
+    @classmethod
+    def from_serialized(cls, data: dict) -> "SamplingParams":
+        """Load sampling params saved by any lm-deluge version (e.g. response logs).
+
+        Construction stays strict; this only migrates fields older versions
+        wrote. Through 0.0.178, `global_effort` was a copy of `verbosity` (an
+        output setting, not reasoning), and `verbosity` accepted none/minimal/
+        xhigh/max, which OpenAI requests mapped to low or high.
+        """
+        data = dict(data)
+        legacy_global = data.pop("global_effort", None)
+        if data.get("verbosity") is None and legacy_global is not None:
+            data["verbosity"] = legacy_global
+        verbosity = data.get("verbosity")
+        if isinstance(verbosity, str):
+            data["verbosity"] = _LEGACY_VERBOSITY.get(verbosity, verbosity)
+        return cls(**data)
+
+
+_LEGACY_VERBOSITY = {"none": "low", "minimal": "low", "xhigh": "high", "max": "high"}
