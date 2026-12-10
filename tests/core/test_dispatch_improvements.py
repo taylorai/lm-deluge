@@ -202,6 +202,8 @@ def test_no_counter_leak_on_value_error():
         max_tokens_per_minute=100,  # impossibly small
     )
 
+    # Keep the tracker open so its final accounting can be inspected.
+    client.open(show_progress=False)
     conv = Conversation().user("Hello")
     raised = False
     try:
@@ -216,6 +218,7 @@ def test_no_counter_leak_on_value_error():
     assert tracker is not None
     assert tracker.num_tasks_in_progress == 0
     assert tracker.num_tasks_failed == 1
+    client.close()
     print("PASSED: no counter leak on ValueError")
 
 

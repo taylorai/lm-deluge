@@ -1,5 +1,6 @@
 import asyncio
 import time
+import weakref
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -339,19 +340,39 @@ class StatusTracker:
         self._rich_stop_event = None
 
     def _init_manual_display(self, total: int):
-        """Initialize manual progress printer."""
+        """Initialize manual progress printing only for multiple requests."""
         self.progress_bar_total = total
-        self._manual_stop_event = asyncio.Event()
-        self._manual_display_task = asyncio.create_task(self._manual_display_updater())
-
-    async def _manual_display_updater(self):
-        if self._manual_stop_event is None:
+        if total <= 1:
             return
-        while not self._manual_stop_event.is_set():
+        if self._manual_display_task and not self._manual_display_task.done():
+            return
+        self._manual_stop_event = asyncio.Event()
+        self._manual_display_task = asyncio.create_task(
+            self._manual_display_updater(weakref.ref(self))
+        )
+
+    @staticmethod
+    async def _manual_display_updater(
+        tracker_ref: weakref.ReferenceType["StatusTracker"],
+    ):
+        # Do not keep an abandoned tracker alive while sleeping.
+        while (tracker := tracker_ref()) is not None:
+            if (
+                tracker._manual_stop_event is None
+                or tracker._manual_stop_event.is_set()
+            ):
+                return
+            completed = tracker.num_tasks_succeeded + tracker.num_tasks_failed
+            if tracker.num_tasks_in_progress == 0 and completed >= (
+                tracker.progress_bar_total or 0
+            ):
+                return
             print(
-                f"[{self.client_name}] Completed {self.num_tasks_succeeded}/{self.progress_bar_total} requests"
+                f"[{tracker.client_name}] Completed {tracker.num_tasks_succeeded}/{tracker.progress_bar_total} requests"
             )
-            await asyncio.sleep(self.progress_print_interval)
+            interval = tracker.progress_print_interval
+            del tracker
+            await asyncio.sleep(interval)
 
     def _close_manual_display(self):
         if self._manual_stop_event:
@@ -401,7 +422,9 @@ class StatusTracker:
         self.progress_bar_total += n
         if not self.use_progress_bar:
             return
-        if self.progress_style == "tqdm" and self._pbar:
+        if self.progress_style == "manual":
+            self._init_manual_display(self.progress_bar_total)
+        elif self.progress_style == "tqdm" and self._pbar:
             self._pbar.total = self.progress_bar_total
             self._pbar.refresh()
         elif (

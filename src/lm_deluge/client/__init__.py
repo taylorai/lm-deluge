@@ -195,6 +195,8 @@ class _LLMClient(BaseModel):
         default_factory=dict
     )
     _tracker: StatusTracker | None = PrivateAttr(default=None)
+    _tracker_users: int = PrivateAttr(default=0)
+    _tracker_auto_close: bool = PrivateAttr(default=False)
     _capacity_lock: asyncio.Lock = PrivateAttr(default_factory=asyncio.Lock)
     _blocklisted_models: set[str] = PrivateAttr(default_factory=set)
 
@@ -227,7 +229,21 @@ class _LLMClient(BaseModel):
             self._tracker.log_usage()
 
     # Progress management for queueing API
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, exc_type, exc_value, traceback):
+        self.close()
+
     def open(self, total: int | None = None, show_progress: bool = True):
+        self._tracker_users = 0
+        self._tracker_auto_close = False
         self._tracker = StatusTracker(
             max_requests_per_minute=self.max_requests_per_minute,
             max_tokens_per_minute=self.max_tokens_per_minute,
@@ -408,6 +424,23 @@ class _LLMClient(BaseModel):
             self.open()
         assert self._tracker is not None, "should have tracker now"
         return self._tracker
+
+    def _acquire_tracker(self, show_progress: bool = True) -> StatusTracker:
+        """Keep an automatically opened tracker alive until its last user exits."""
+        if self._tracker is None:
+            self.open(total=0, show_progress=show_progress)
+            self._tracker_auto_close = True
+        assert self._tracker is not None
+        self._tracker_users += 1
+        return self._tracker
+
+    def _release_tracker(self, tracker: StatusTracker):
+        # A user may explicitly close or replace the tracker while work runs.
+        if self._tracker is not tracker:
+            return
+        self._tracker_users -= 1
+        if self._tracker_users == 0 and self._tracker_auto_close:
+            self.close()
 
     @property
     def models(self):
@@ -1132,60 +1165,53 @@ class _LLMClient(BaseModel):
             prompts = prompts = cast(Sequence[Prompt], [prompts])
         prompts = prompts_to_conversations(cast(Sequence[Prompt], prompts))
 
-        # Ensure tracker exists (start_nowait will call add_to_total for each task)
-        if self._tracker is None:
-            self.open(total=0, show_progress=show_progress)
-            tracker_preopened = False
-        else:
-            tracker_preopened = True
-
-        async with self._scoped_http_session() as http_session:
-            # Start all tasks using start_nowait - tasks will coordinate via shared capacity lock
-            task_ids = []
-            assert isinstance(prompts, Sequence)
-            for prompt in prompts:
-                assert isinstance(prompt, Conversation)
-                task_id = self.start_nowait(
-                    prompt,
-                    tools=tools,
-                    skills=skills,
-                    output_schema=output_schema,
-                    cache=cache,
-                    service_tier=service_tier,
-                    http_session=http_session,
-                )
-                task_ids.append(task_id)
-
-            # Gather all tasks, ensuring every task finishes before we
-            # exit the session scope.  return_exceptions=True prevents a
-            # single failure (e.g. _TokenBudgetExceeded) from cancelling
-            # siblings and closing the shared HTTP session prematurely.
-            raw = await asyncio.gather(
-                *(self._tasks[tid] for tid in task_ids),
-                return_exceptions=True,
-            )
-            results: list[APIResponse] = []
-            for idx, item in enumerate(raw):
-                if isinstance(item, BaseException):
-                    results.append(
-                        APIResponse(
-                            id=task_ids[idx],
-                            model_internal=self.model_names[0],
-                            prompt=prompts[idx],
-                            sampling_params=self.sampling_params[0]
-                            if self.sampling_params
-                            else SamplingParams(),
-                            status_code=None,
-                            is_error=True,
-                            error_message=str(item),
-                        )
+        tracker = self._acquire_tracker(show_progress=show_progress)
+        try:
+            async with self._scoped_http_session() as http_session:
+                # Start all tasks using start_nowait - tasks will coordinate via shared capacity lock
+                task_ids = []
+                assert isinstance(prompts, Sequence)
+                for prompt in prompts:
+                    assert isinstance(prompt, Conversation)
+                    task_id = self.start_nowait(
+                        prompt,
+                        tools=tools,
+                        skills=skills,
+                        output_schema=output_schema,
+                        cache=cache,
+                        service_tier=service_tier,
+                        http_session=http_session,
                     )
-                else:
-                    results.append(item)
+                    task_ids.append(task_id)
 
-        # Close tracker if we opened it
-        if not tracker_preopened:
-            self.close()
+                # Gather all tasks, ensuring every task finishes before we
+                # exit the session scope.  return_exceptions=True prevents a
+                # single failure (e.g. _TokenBudgetExceeded) from cancelling
+                # siblings and closing the shared HTTP session prematurely.
+                raw = await asyncio.gather(
+                    *(self._tasks[tid] for tid in task_ids),
+                    return_exceptions=True,
+                )
+                results: list[APIResponse] = []
+                for idx, item in enumerate(raw):
+                    if isinstance(item, BaseException):
+                        results.append(
+                            APIResponse(
+                                id=task_ids[idx],
+                                model_internal=self.model_names[0],
+                                prompt=prompts[idx],
+                                sampling_params=self.sampling_params[0]
+                                if self.sampling_params
+                                else SamplingParams(),
+                                status_code=None,
+                                is_error=True,
+                                error_message=str(item),
+                            )
+                        )
+                    else:
+                        results.append(item)
+        finally:
+            self._release_tracker(tracker)
 
         # Defensive check: This should rarely happen, but provides a safety net
         for idx, response in enumerate(results):
@@ -1264,7 +1290,7 @@ class _LLMClient(BaseModel):
         return expanded_tools
 
     async def _run_context_single(self, context: RequestContext) -> APIResponse:
-        tracker = self._get_tracker()
+        tracker = context.status_tracker or self._get_tracker()
         retry_queue: asyncio.Queue[RequestContext] = asyncio.Queue()
         current = context
         first_attempt = True
@@ -1516,7 +1542,7 @@ class _LLMClient(BaseModel):
         )
         context = self._initialize_fallback_chain(context)
         context.validate_request_config()
-        tracker = self._get_tracker()
+        tracker = self._acquire_tracker()
         context.status_tracker = tracker
         self._next_task_id += 1
         if self._should_auto_tool_loop(tools):
@@ -1529,6 +1555,7 @@ class _LLMClient(BaseModel):
             )
         else:
             task = asyncio.create_task(self._run_context_single(context))
+        task.add_done_callback(lambda _: self._release_tracker(tracker))
         self._tasks[task_id] = task
         tracker.add_to_total(1)
         return task_id
@@ -1547,18 +1574,22 @@ class _LLMClient(BaseModel):
         max_rounds: int = 100,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
     ) -> APIResponse:
-        return await self._start_once(
-            prompt,
-            tools=tools,
-            skills=skills,
-            container_id=container_id,
-            output_schema=output_schema,
-            cache=cache,
-            service_tier=service_tier,
-            prefer_model=prefer_model,
-            max_rounds=max_rounds,
-            on_message=on_message,
-        )
+        tracker = self._acquire_tracker()
+        try:
+            return await self._start_once(
+                prompt,
+                tools=tools,
+                skills=skills,
+                container_id=container_id,
+                output_schema=output_schema,
+                cache=cache,
+                service_tier=service_tier,
+                prefer_model=prefer_model,
+                max_rounds=max_rounds,
+                on_message=on_message,
+            )
+        finally:
+            self._release_tracker(tracker)
 
     async def _start_once(
         self,
@@ -1783,6 +1814,7 @@ class _LLMClient(BaseModel):
         task_id = self._next_task_id
         self._next_task_id += 1
 
+        tracker = self._acquire_tracker()
         task = asyncio.create_task(
             self._run_agent_loop_internal(
                 task_id,
@@ -1803,6 +1835,7 @@ class _LLMClient(BaseModel):
                 http_session=http_session,
             )
         )
+        task.add_done_callback(lambda _: self._release_tracker(tracker))
         self._tasks[task_id] = task
         return task_id
 
@@ -1886,23 +1919,27 @@ class _LLMClient(BaseModel):
                 Thread contents aren't eligible for zero data retention. Pair
                 with cache="automatic" to also cache each turn.
         """
-        task_id = self.start_agent_loop_nowait(
-            conversation,
-            tools=tools,
-            skills=skills,
-            max_rounds=max_rounds,
-            on_round_complete=on_round_complete,
-            on_text_delta=on_text_delta,
-            on_message=on_message,
-            max_turns_warning=max_turns_warning,
-            output_schema=output_schema,
-            cache=cache,
-            service_tier=service_tier,
-            prefer_model=prefer_model,
-            verbose=verbose,
-            message_thread=message_thread,
-        )
-        return await self.wait_for_agent_loop(task_id)
+        tracker = self._acquire_tracker()
+        try:
+            task_id = self.start_agent_loop_nowait(
+                conversation,
+                tools=tools,
+                skills=skills,
+                max_rounds=max_rounds,
+                on_round_complete=on_round_complete,
+                on_text_delta=on_text_delta,
+                on_message=on_message,
+                max_turns_warning=max_turns_warning,
+                output_schema=output_schema,
+                cache=cache,
+                service_tier=service_tier,
+                prefer_model=prefer_model,
+                verbose=verbose,
+                message_thread=message_thread,
+            )
+            return await self.wait_for_agent_loop(task_id)
+        finally:
+            self._release_tracker(tracker)
 
     def run_agent_loop_sync(
         self,
@@ -1995,54 +2032,47 @@ class _LLMClient(BaseModel):
         # Convert prompts to Conversations
         conversations = prompts_to_conversations(list(prompts))
 
-        # Ensure tracker exists for underlying LLM requests
-        if self._tracker is None:
-            self.open(total=0, show_progress=show_progress)
-            tracker_preopened = False
-        else:
-            tracker_preopened = True
+        tracker = self._acquire_tracker(show_progress=show_progress)
+        try:
+            # Semaphore to limit concurrent agent loops
+            agent_semaphore = asyncio.Semaphore(max_concurrent_agents)
 
-        # Semaphore to limit concurrent agent loops
-        agent_semaphore = asyncio.Semaphore(max_concurrent_agents)
+            async with self._scoped_http_session() as http_session:
 
-        async with self._scoped_http_session() as http_session:
+                async def run_single_loop(
+                    idx: int, conv: Conversation
+                ) -> tuple[int, Conversation, APIResponse]:
+                    """Run a single agent loop with semaphore protection."""
+                    async with agent_semaphore:
+                        task_id = self._next_task_id
+                        self._next_task_id += 1
+                        result = await self._run_agent_loop_internal(
+                            task_id,
+                            conv,
+                            tools=tools,
+                            skills=skills,
+                            max_rounds=max_rounds,
+                            on_round_complete=on_round_complete,
+                            on_text_delta=on_text_delta,
+                            on_message=on_message,
+                            max_turns_warning=max_turns_warning,
+                            output_schema=output_schema,
+                            cache=cache,
+                            service_tier=service_tier,
+                            verbose=verbose,
+                            http_session=http_session,
+                        )
+                        return idx, result.conversation, result.final_response
 
-            async def run_single_loop(
-                idx: int, conv: Conversation
-            ) -> tuple[int, Conversation, APIResponse]:
-                """Run a single agent loop with semaphore protection."""
-                async with agent_semaphore:
-                    task_id = self._next_task_id
-                    self._next_task_id += 1
-                    result = await self._run_agent_loop_internal(
-                        task_id,
-                        conv,
-                        tools=tools,
-                        skills=skills,
-                        max_rounds=max_rounds,
-                        on_round_complete=on_round_complete,
-                        on_text_delta=on_text_delta,
-                        on_message=on_message,
-                        max_turns_warning=max_turns_warning,
-                        output_schema=output_schema,
-                        cache=cache,
-                        service_tier=service_tier,
-                        verbose=verbose,
-                        http_session=http_session,
-                    )
-                    return idx, result.conversation, result.final_response
-
-            # Launch all agent loops concurrently (semaphore limits actual concurrency).
-            # return_exceptions=True ensures one failing loop doesn't cancel
-            # siblings and close the shared HTTP session prematurely.
-            tasks = [
-                run_single_loop(idx, conv) for idx, conv in enumerate(conversations)
-            ]
-            raw = await asyncio.gather(*tasks, return_exceptions=True)
-
-        # Close tracker if we opened it
-        if not tracker_preopened:
-            self.close()
+                # Launch all agent loops concurrently (semaphore limits actual concurrency).
+                # return_exceptions=True ensures one failing loop doesn't cancel
+                # siblings and close the shared HTTP session prematurely.
+                tasks = [
+                    run_single_loop(idx, conv) for idx, conv in enumerate(conversations)
+                ]
+                raw = await asyncio.gather(*tasks, return_exceptions=True)
+        finally:
+            self._release_tracker(tracker)
 
         # Sort by original index and extract results, converting exceptions
         # to error responses so callers always get a uniform list back.
