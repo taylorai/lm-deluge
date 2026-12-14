@@ -27,6 +27,23 @@ class ContainerFile(TypedDict):
     media_type: str | None
 
 
+def canonical_arguments(value):
+    """``value`` with every object's keys sorted, recursively.
+
+    A request is the same prompt only if its bytes are the same, and provider
+    prompt caches match on bytes. Tool-call arguments come back from the model
+    in whatever key order it chose, and stores such as Postgres ``jsonb``
+    reorder keys, so a conversation rebuilt from a log would otherwise differ
+    from the one first sent and miss the cache. Emitting arguments in sorted
+    order makes their bytes depend only on their content.
+    """
+    if isinstance(value, dict):
+        return {key: canonical_arguments(value[key]) for key in sorted(value)}
+    if isinstance(value, list):
+        return [canonical_arguments(item) for item in value]
+    return value
+
+
 @dataclass(slots=True)
 class ToolCall:
     id: str  # unique identifier
@@ -50,11 +67,18 @@ class ToolCall:
         ).hexdigest()
 
     # ── provider-specific emission ────────────────────────────────────────────
+    # Arguments are emitted in canonical (sorted-key) order; see
+    # canonical_arguments. Exceptions: OpenAI Responses replays the original
+    # argument string when it has one, and Gemini sends args as received,
+    # since its thought signatures cover function calls.
     def oa_chat(self) -> dict:  # OpenAI Chat Completions
         return {
             "id": self.id,
             "type": "function",
-            "function": {"name": self.name, "arguments": json.dumps(self.arguments)},
+            "function": {
+                "name": self.name,
+                "arguments": json.dumps(self.arguments, sort_keys=True),
+            },
         }
 
     def oa_resp(self) -> dict:  # OpenAI Responses
@@ -68,7 +92,7 @@ class ToolCall:
             "type": "function_call",
             "call_id": self.id,
             "name": self.name,
-            "arguments": arguments_json or json.dumps(self.arguments),
+            "arguments": arguments_json or json.dumps(self.arguments, sort_keys=True),
         }
         if item_id:
             result["id"] = item_id
@@ -79,7 +103,7 @@ class ToolCall:
             "type": "tool_use",
             "id": self.id,
             "name": self.name,
-            "input": self.arguments,
+            "input": canonical_arguments(self.arguments),
         }
 
     def gemini(self) -> dict:
@@ -93,7 +117,10 @@ class ToolCall:
         return {
             "type": "tool_call",
             "id": self.id,
-            "function": {"name": self.name, "arguments": json.dumps(self.arguments)},
+            "function": {
+                "name": self.name,
+                "arguments": json.dumps(self.arguments, sort_keys=True),
+            },
         }
 
     def nova(self) -> dict:
@@ -101,7 +128,7 @@ class ToolCall:
             "toolUse": {
                 "toolUseId": self.id,
                 "name": self.name,
-                "input": self.arguments,
+                "input": canonical_arguments(self.arguments),
             }
         }
 

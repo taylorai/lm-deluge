@@ -1131,7 +1131,7 @@ wheels = [
 
 [[package]]
 name = "lm-deluge"
-version = "0.0.179"
+version = "0.0.180"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
