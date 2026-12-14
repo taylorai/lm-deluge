@@ -279,11 +279,30 @@ async def parity(api, request_type, model, fixture, responses=False):
             getattr(streamed, name),
             getattr(ordinary, name),
         )
-    assert "".join(event.text for event in seen) == "Héllo world"
-    assert all(
-        event.kind == "text" and event.model == model and event.round == 3
-        for event in seen
+    # The context's callback gets every kind; on_text_delta filters to text.
+    assert all(event.model == model and event.round == 3 for event in seen)
+    text = [event for event in seen if event.kind == "text"]
+    assert "".join(event.text for event in text) == "Héllo world"
+    # Thinking streams as it arrives and adds up to the final thinking part.
+    thinking = "".join(event.text for event in seen if event.kind == "thinking")
+    # The fixtures' final messages carry this reasoning (Chat Completions
+    # reasoning_content, the Responses summary, Gemini's thought part).
+    assert thinking == ("private" if responses else "private thought"), api
+    assert seen.index(text[0]) > max(
+        i for i, event in enumerate(seen) if event.kind == "thinking"
     )
+    # Each tool call is announced once, by name (and id where the provider
+    # sends one in the stream; Gemini's ids are synthesized afterwards).
+    calls = [
+        (event.tool_name, event.tool_call_id)
+        for event in seen
+        if event.kind == "tool_call"
+    ]
+    final = ordinary.content.tool_calls
+    assert [name for name, _ in calls] == [call.name for call in final], api
+    if api != "gemini":
+        assert [call_id for _, call_id in calls] == [call.id for call in final]
+    assert all(event.text == "" for event in seen if event.kind == "tool_call")
     assert streamed.usage.cache_read_tokens == 20
     assert streamed.usage.reasoning_tokens == 8
     assert type(streamed.usage).from_dict(streamed.usage.to_dict()) == streamed.usage

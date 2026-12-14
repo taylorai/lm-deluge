@@ -32,7 +32,7 @@ OpenAI-compatible providers (OpenRouter, Groq, Together, and so on) are not
 streamed yet:
 
 ```python
-from lm_deluge import Conversation, LLMClient, TextDeltaEvent
+from lm_deluge import Conversation, LLMClient, StreamEvent, TextDeltaEvent
 
 partial_text = {}
 
@@ -50,13 +50,43 @@ conversation, response = await client.run_agent_loop(
 )
 ```
 
+To show progress before a round finishes (for example, while a model thinks
+before its first tool call), pass `on_stream_event` instead. It receives the
+same events plus two more kinds:
+
+- `"thinking"`: reasoning text as it streams. Claude returns a summary of its
+  thinking, OpenAI Responses its reasoning summary, Gemini its thought text when
+  the request includes thoughts, and Chat Completions providers whatever they put
+  in `reasoning_content` or `reasoning`. When a new reasoning block or summary
+  part starts after earlier thinking in the round, its first event begins with a
+  blank line. Long thinking streams in pieces; short thinking can arrive at once.
+- `"tool_call"`: the model started a tool call. `tool_name` and `tool_call_id`
+  are set (`tool_call_id` is empty for Gemini, whose ids are assigned after the
+  stream); the arguments arrive with the completed round.
+
+A reset discards everything the round streamed, thinking included. You can pass
+`on_text_delta` and `on_stream_event` together: `on_text_delta` still gets only
+`text` and `reset`, and `on_stream_event` gets every kind, so skip `text` there
+if `on_text_delta` handles it (lm-deluge warns once that text reaches both).
+`StreamEvent` is the same class as `TextDeltaEvent`.
+
+```python
+async def show_progress(event: StreamEvent):
+    if event.kind == "thinking":
+        print(event.text, end="", flush=True)
+    elif event.kind == "tool_call":
+        print(f"\n[calling {event.tool_name}]")
+
+await client.run_agent_loop(conversation, tools=tools, on_stream_event=show_progress)
+```
+
 `effort` is an alias of `reasoning_effort` and accepts the same named levels, numeric values, `"default"`, and `None`. If explicit aliases disagree, construction raises `ValueError`; `None` and `"default"` count as unspecified. Don't use `global_effort`: it is deprecated, emits `DeprecationWarning`, and will be removed. Its meaning changed in 0.0.179: it used to be an alias of `verbosity` and is now an alias of `reasoning_effort`, so older code that set it to control output now changes reasoning instead. Use `reasoning_effort` (or `effort`) for reasoning and `verbosity` for output length. `verbosity` is independent: it accepts only `"low"`, `"medium"`, `"high"`, or `None`, and is sent only for OpenAI models that support verbosity (including Azure and Bedrock). Other models ignore it with a one-time warning.
 
 Events carry `kind` (`"text"` or `"reset"`), `text`, the zero-based `round`, and
 `model` (the registry name of the current attempt). A failed attempt sends a reset
 event before its retry or fallback begins, so replace that round's partial text.
 Thinking remains in the assembled message with its replayable signatures and is
-not sent to the callback. Tools, `on_message`, and `on_round_complete` operate on
+not sent to `on_text_delta`. Tools, `on_message`, and `on_round_complete` operate on
 the completed response as usual. Concatenated deltas cover all text parts;
 `response.completion` retains its existing behavior of returning the first text part.
 

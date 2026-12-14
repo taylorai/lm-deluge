@@ -11,25 +11,80 @@ from typing import TYPE_CHECKING, Literal, cast
 
 from aiohttp import ClientResponse
 
+from ..warnings import maybe_warn
+
 if TYPE_CHECKING:
     from .context import RequestContext
 
 
 @dataclass(frozen=True)
 class TextDeltaEvent:
-    """Visible text or an instruction to discard this round's partial text.
+    """One piece of a streamed round.
 
+    - ``text``: visible response text.
+    - ``reset``: discard everything this round streamed so far (a retry or
+      fallback is starting over).
+    - ``thinking``: reasoning text the provider returns while the model thinks.
+      This is a provider-written summary (Claude, OpenAI Responses, Gemini) or
+      the raw reasoning of models that expose it (Chat Completions
+      ``reasoning_content``/``reasoning``). When a new reasoning block or
+      summary part starts after earlier thinking in the round, its first event
+      begins with a blank line.
+    - ``tool_call``: the model has started a tool call; ``tool_name`` and
+      ``tool_call_id`` are set and ``text`` is empty. The arguments arrive with
+      the round's message.
+
+    ``on_stream_event`` receives every kind; ``on_text_delta`` receives only
+    ``text`` and ``reset``. Both can be passed.
     Round numbers are zero-based, matching on_round_complete. Model is the
     lm-deluge registry name of the attempt producing the event.
     """
 
-    kind: Literal["text", "reset"]
+    kind: Literal["text", "reset", "thinking", "tool_call"]
     round: int
     model: str
     text: str = ""
+    tool_name: str = ""
+    tool_call_id: str = ""
 
 
+StreamEvent = TextDeltaEvent
 TextDeltaCallback = Callable[[TextDeltaEvent], Awaitable[None]]
+StreamEventCallback = TextDeltaCallback
+
+# What an assembler's feed() reports: ("text" | "thinking", text) or
+# ("tool_call", (name, id)).
+StreamDelta = tuple[str, "str | tuple[str, str]"]
+
+
+def text_only(callback: TextDeltaCallback) -> TextDeltaCallback:
+    """Wrap an on_text_delta callback so it sees only text and reset events."""
+
+    async def forward(event: TextDeltaEvent) -> None:
+        if event.kind in ("text", "reset"):
+            await callback(event)
+
+    return forward
+
+
+def resolve_stream_callback(
+    on_text_delta: TextDeltaCallback | None,
+    on_stream_event: StreamEventCallback | None,
+) -> TextDeltaCallback | None:
+    """The one callback requests stream to: every event kind."""
+    if on_text_delta is None:
+        return on_stream_event
+    text_callback = text_only(on_text_delta)
+    if on_stream_event is None:
+        return text_callback
+    maybe_warn("WARN_BOTH_STREAM_CALLBACKS")
+    stream_callback = on_stream_event
+
+    async def both(event: TextDeltaEvent) -> None:
+        await text_callback(event)
+        await stream_callback(event)
+
+    return both
 
 
 class TextDeltaCallbackError(Exception):
@@ -46,6 +101,51 @@ async def emit_text_delta(context: "RequestContext", event: TextDeltaEvent) -> N
         await context.on_text_delta(event)
     except Exception as exc:
         raise TextDeltaCallbackError(exc) from exc
+
+
+async def emit_deltas(context: "RequestContext", deltas: list[StreamDelta]) -> None:
+    """Send what one stream event produced to the context's callback."""
+    if context.on_text_delta is None:
+        return
+    for kind, value in deltas:
+        if kind == "tool_call":
+            assert isinstance(value, tuple)
+            name, call_id = value
+            event = TextDeltaEvent(
+                "tool_call",
+                context.stream_round,
+                context.model_name,
+                tool_name=name,
+                tool_call_id=call_id,
+            )
+        else:
+            assert isinstance(value, str)
+            if not value:
+                continue
+            event = TextDeltaEvent(
+                cast(Literal["text", "thinking"], kind),
+                context.stream_round,
+                context.model_name,
+                value,
+            )
+        await emit_text_delta(context, event)
+
+
+class _ThinkingJoiner:
+    """Start a new reasoning block's text with a blank line after earlier thinking."""
+
+    def __init__(self):
+        self.seen = False
+        self.block: object = None
+
+    def text(self, block: object, text: str) -> StreamDelta | None:
+        if not text:
+            return None
+        if self.seen and block != self.block:
+            text = "\n\n" + text
+        self.seen = True
+        self.block = block
+        return ("thinking", text)
 
 
 def apply_cache_ttl(body: dict, ttl: str | None) -> None:
@@ -138,13 +238,22 @@ class AnthropicStreamAssembler:
         self.blocks: dict[int, dict] = {}
         self.inputs: dict[int, str] = {}
         self.stopped = False
+        self.thinking = _ThinkingJoiner()
 
-    def feed(self, event: dict) -> str | None:
+    def feed(self, event: dict) -> list[StreamDelta]:
         kind = event.get("type")
         if kind == "message_start":
             self.message = copy.deepcopy(event["message"])
         elif kind == "content_block_start":
-            self.blocks[event["index"]] = copy.deepcopy(event["content_block"])
+            block = copy.deepcopy(event["content_block"])
+            self.blocks[event["index"]] = block
+            if block.get("type") in {"tool_use", "server_tool_use", "mcp_tool_use"}:
+                return [
+                    (
+                        "tool_call",
+                        (str(block.get("name", "")), str(block.get("id", ""))),
+                    )
+                ]
         elif kind == "content_block_delta":
             index = event["index"]
             delta = event["delta"]
@@ -162,7 +271,10 @@ class AnthropicStreamAssembler:
             elif delta_type == "citations_delta":
                 block.setdefault("citations", []).append(delta["citation"])
             if delta_type == "text_delta":
-                return delta["text"]
+                return [("text", delta["text"])]
+            if delta_type == "thinking_delta":
+                thinking = self.thinking.text(index, delta["thinking"])
+                return [thinking] if thinking else []
         elif kind == "content_block_stop":
             index = event["index"]
             if index in self.inputs:
@@ -177,7 +289,7 @@ class AnthropicStreamAssembler:
             self.message.setdefault("usage", {}).update(event.get("usage", {}))
         elif kind == "message_stop":
             self.stopped = True
-        return None
+        return []
 
     def finish(self) -> dict:
         if not self.stopped or not self.message or self.inputs:
@@ -217,12 +329,7 @@ async def read_anthropic_stream(
                 "invalid_request_error": 400,
             }.get(error.get("type"), 500)
             return cast(ClientResponse, _JSONResponse(response, event, status))
-        text = assembler.feed(event)
-        if text and context.on_text_delta is not None:
-            await emit_text_delta(
-                context,
-                TextDeltaEvent("text", context.stream_round, context.model_name, text),
-            )
+        await emit_deltas(context, assembler.feed(event))
         return None
 
     if bedrock:
@@ -286,8 +393,9 @@ class OpenAIChatStreamAssembler:
         self.choices: dict[int, dict] = {}
         self.tools: dict[int, dict[int, dict]] = {}
         self.stopped = False
+        self.thinking = _ThinkingJoiner()
 
-    def feed(self, event: dict) -> str | None:
+    def feed(self, event: dict) -> list[StreamDelta]:
         self.data.update(
             {
                 key: value
@@ -296,7 +404,7 @@ class OpenAIChatStreamAssembler:
             }
         )
         self.data["object"] = "chat.completion"
-        visible = None
+        deltas: list[StreamDelta] = []
         for delta_choice in event.get("choices", []):
             index = delta_choice.get("index", 0)
             choice = self.choices.setdefault(
@@ -308,6 +416,7 @@ class OpenAIChatStreamAssembler:
                     calls = self.tools.setdefault(index, {})
                     for delta_call in value or []:
                         call = calls.setdefault(delta_call["index"], {})
+                        had_name = bool(call.get("function", {}).get("name"))
                         for field, fragment in delta_call.items():
                             if field == "function":
                                 function = call.setdefault("function", {})
@@ -315,12 +424,25 @@ class OpenAIChatStreamAssembler:
                                     function[name] = function.get(name, "") + text
                             elif field != "index" and fragment is not None:
                                 call[field] = fragment
+                        name = call.get("function", {}).get("name")
+                        if index == 0 and name and not had_name:
+                            deltas.append(
+                                ("tool_call", (str(name), str(call.get("id") or "")))
+                            )
                 elif isinstance(value, str) and key != "role":
                     message[key] = (message.get(key) or "") + value
                 elif value is not None or key not in message:
                     message[key] = value
                 if key == "content" and index == 0 and value:
-                    visible = value
+                    deltas.append(("text", value))
+                if (
+                    key in ("reasoning_content", "reasoning")
+                    and index == 0
+                    and isinstance(value, str)
+                ):
+                    thinking = self.thinking.text(key, value)
+                    if thinking:
+                        deltas.append(thinking)
             if delta_choice.get("finish_reason") is not None:
                 choice["finish_reason"] = delta_choice["finish_reason"]
             if delta_choice.get("logprobs"):
@@ -330,7 +452,7 @@ class OpenAIChatStreamAssembler:
                         logprobs.setdefault(key, []).extend(value)
                     else:
                         logprobs[key] = value
-        return visible
+        return deltas
 
     def finish(self) -> dict:
         if (
@@ -352,14 +474,28 @@ class OpenAIResponsesStreamAssembler:
 
     def __init__(self):
         self.data: dict | None = None
+        self.thinking = _ThinkingJoiner()
 
-    def feed(self, event: dict) -> str | None:
+    def feed(self, event: dict) -> list[StreamDelta]:
         kind = event.get("type")
         if kind in {"response.completed", "response.incomplete"}:
             self.data = copy.deepcopy(event["response"])
         elif kind in {"response.output_text.delta", "response.refusal.delta"}:
-            return event["delta"]
-        return None
+            return [("text", event["delta"])]
+        elif kind == "response.reasoning_summary_text.delta":
+            part = (event.get("item_id"), event.get("summary_index"))
+            thinking = self.thinking.text(part, event.get("delta", ""))
+            return [thinking] if thinking else []
+        elif kind == "response.output_item.added":
+            item = event.get("item") or {}
+            if item.get("type") in {"function_call", "custom_tool_call"}:
+                return [
+                    (
+                        "tool_call",
+                        (str(item.get("name", "")), str(item.get("call_id", ""))),
+                    )
+                ]
+        return []
 
     def finish(self) -> dict:
         if self.data is None:
@@ -373,14 +509,15 @@ class GeminiStreamAssembler:
     def __init__(self):
         self.data: dict = {}
         self.candidates: dict[int, dict] = {}
+        self.thinking = _ThinkingJoiner()
 
-    def feed(self, event: dict) -> str | None:
+    def feed(self, event: dict) -> list[StreamDelta]:
         for key, value in event.items():
             if key == "usageMetadata":
                 self.data.setdefault(key, {}).update(copy.deepcopy(value))
             elif key != "candidates":
                 self.data[key] = copy.deepcopy(value)
-        visible = []
+        deltas: list[StreamDelta] = []
         for chunk in event.get("candidates", []):
             index = chunk.get("index", 0)
             candidate = self.candidates.setdefault(index, {})
@@ -403,8 +540,21 @@ class GeminiStreamAssembler:
             )
             parts = content["parts"]
             for part in chunk["content"].get("parts", []):
-                if "text" in part and not part.get("thought") and index == 0:
-                    visible.append(part["text"])
+                if index == 0 and "text" in part:
+                    if part.get("thought"):
+                        thinking = self.thinking.text(None, part["text"])
+                        if thinking:
+                            deltas.append(thinking)
+                    else:
+                        deltas.append(("text", part["text"]))
+                if index == 0 and isinstance(part.get("functionCall"), dict):
+                    call = part["functionCall"]
+                    deltas.append(
+                        (
+                            "tool_call",
+                            (str(call.get("name", "")), str(call.get("id") or "")),
+                        )
+                    )
                 if (
                     parts
                     and "text" in part
@@ -425,7 +575,7 @@ class GeminiStreamAssembler:
                     parts[-1].update(part)
                 else:
                     parts.append(copy.deepcopy(part))
-        return "".join(visible) or None
+        return deltas
 
     def finish(self) -> dict:
         if not self.data and not self.candidates:
@@ -497,10 +647,5 @@ async def read_provider_stream(
         error = _stream_error(response, event)
         if error is not None:
             return error
-        text = assembler.feed(event)
-        if text and context.on_text_delta is not None:
-            await emit_text_delta(
-                context,
-                TextDeltaEvent("text", context.stream_round, context.model_name, text),
-            )
+        await emit_deltas(context, assembler.feed(event))
     return cast(ClientResponse, _JSONResponse(response, assembler.finish()))

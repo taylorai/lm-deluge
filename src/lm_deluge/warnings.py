@@ -20,6 +20,7 @@ WARNINGS: dict[str, str] = {
     "WARN_TASK_BUDGET_UNSUPPORTED": "task_budget is only supported on Claude Opus 4.7+, Fable 5+, and Sonnet 5.5, ignoring for {model_name}.",
     "WARN_MESSAGE_THREADS_UNSUPPORTED": "Message threads are only supported on the first-party Anthropic API for supported Claude models; sending full conversations for {model_name}.",
     "WARN_SAIL_SHORT_TIMEOUT": "Sail's {tier} tier can queue the first turn of a run for up to {queue}, but request_timeout is {timeout}s. Attempts may time out and retry while the request is still queued (lm-deluge resumes it rather than resubmitting, but uses up retries). Consider request_timeout={suggested}.",
+    "WARN_BOTH_STREAM_CALLBACKS": "Both on_text_delta and on_stream_event were passed. Each receives its own events: on_text_delta gets text and reset, on_stream_event gets every kind (text and reset included), so text reaches both.",
     "WARN_ANTHROPIC_THINKING_BLOCKS_DROPPED": "Anthropic dropped {count} thinking block(s) because their bound conversation prefix no longer matched. Inspect response.input_transformations for details.",
 }
 

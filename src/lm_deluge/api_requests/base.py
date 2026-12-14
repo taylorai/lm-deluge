@@ -20,10 +20,9 @@ from .response import APIResponse
 from .streaming import (
     OpenAIResponsesStreamAssembler,
     TextDeltaCallbackError,
-    TextDeltaEvent,
     _JSONResponse,
     _stream_error,
-    emit_text_delta,
+    emit_deltas,
     iter_sse,
 )
 
@@ -271,17 +270,7 @@ class APIRequestBase(ABC):
                                 error = _stream_error(http_response, event)
                                 if error is not None:
                                     return await self.handle_response(error)
-                                text = assembler.feed(event)
-                                if text and self.context.on_text_delta is not None:
-                                    await emit_text_delta(
-                                        self.context,
-                                        TextDeltaEvent(
-                                            "text",
-                                            self.context.stream_round,
-                                            self.context.model_name,
-                                            text,
-                                        ),
-                                    )
+                                await emit_deltas(self.context, assembler.feed(event))
                                 if event.get("type") in {
                                     "response.completed",
                                     "response.incomplete",

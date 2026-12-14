@@ -167,9 +167,8 @@ def context(model="claude-5.5-sonnet-bedrock", **kwargs):
 
 async def test_assembly():
     assembler = AnthropicStreamAssembler()
-    visible = [
-        text for event in events() if (text := assembler.feed(event)) is not None
-    ]
+    deltas = [delta for event in events() for delta in assembler.feed(event)]
+    visible = [value for kind, value in deltas if kind == "text"]
     data = assembler.finish()
     expected = [
         {"type": "thinking", "thinking": "think", "signature": "signed"},
@@ -178,6 +177,10 @@ async def test_assembly():
     ]
     assert data["content"] == expected
     assert "".join(visible) == "Hello world"
+    assert [value for kind, value in deltas if kind == "thinking"] == ["think"]
+    assert [value for kind, value in deltas if kind == "tool_call"] == [
+        ("add", "call1")
+    ]
     actual, _ = parse_anthropic_response_content(
         data["content"], summarized_thinking=False
     )
@@ -222,9 +225,14 @@ async def test_assembly():
         assert parsed.content == actual
         assert parsed.usage.cache_write_1h_tokens == 10
         assert parsed.finish_reason == "tool_use"
+        # The context's callback sees every kind (on_text_delta filters).
         assert callbacks == [
+            TextDeltaEvent("thinking", 2, ctx.model_name, "think"),
             TextDeltaEvent("text", 2, ctx.model_name, "Hello "),
             TextDeltaEvent("text", 2, ctx.model_name, "world"),
+            TextDeltaEvent(
+                "tool_call", 2, ctx.model_name, tool_name="add", tool_call_id="call1"
+            ),
         ]
     error = await read_anthropic_stream(
         Response(

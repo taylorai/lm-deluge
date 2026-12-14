@@ -48,7 +48,12 @@ from lm_deluge.tool import MCPServer, Skill, Tool, execute_tool_calls
 from ..api_requests.base import APIResponse
 from ..api_requests.context import RequestContext, ThinkingPrefixMismatchBehavior
 from ..api_requests.message_threads import MessageThread
-from ..api_requests.streaming import TextDeltaCallback, TextDeltaEvent
+from ..api_requests.streaming import (
+    StreamEventCallback,
+    TextDeltaCallback,
+    TextDeltaEvent,
+    resolve_stream_callback,
+)
 from ..config import (
     ReasoningEffort,
     ReasoningEffortValue,
@@ -1790,6 +1795,7 @@ class _LLMClient(BaseModel):
         max_rounds: int = 5,
         on_round_complete: AgentLoopCallback | None = None,
         on_text_delta: TextDeltaCallback | None = None,
+        on_stream_event: StreamEventCallback | None = None,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
@@ -1811,6 +1817,7 @@ class _LLMClient(BaseModel):
             conversation = prompts_to_conversations([conversation])[0]
             assert isinstance(conversation, Conversation)
 
+        stream_callback = resolve_stream_callback(on_text_delta, on_stream_event)
         task_id = self._next_task_id
         self._next_task_id += 1
 
@@ -1823,7 +1830,7 @@ class _LLMClient(BaseModel):
                 skills=skills,
                 max_rounds=max_rounds,
                 on_round_complete=on_round_complete,
-                on_text_delta=on_text_delta,
+                on_text_delta=stream_callback,
                 on_message=on_message,
                 max_turns_warning=max_turns_warning,
                 output_schema=output_schema,
@@ -1870,6 +1877,7 @@ class _LLMClient(BaseModel):
         show_progress: bool = False,
         on_round_complete: AgentLoopCallback | None = None,
         on_text_delta: TextDeltaCallback | None = None,
+        on_stream_event: StreamEventCallback | None = None,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
@@ -1903,6 +1911,11 @@ class _LLMClient(BaseModel):
                 request_timeout bounds network inactivity, not total generation
                 time. Exceptions raised by the callback propagate out of the
                 loop instead of being retried. Callbacks should return promptly.
+            on_stream_event: Like on_text_delta, but also receives ``thinking``
+                events (reasoning text as it streams) and ``tool_call`` events
+                (a tool call's name and id as soon as it starts). It can be
+                passed with on_text_delta; each gets its own events, with a
+                one-time warning that text reaches both.
             on_message: Called for each appended assistant/tool message, plus
                 the warning user message when max_turns_warning='retain'.
             max_turns_warning: 'omit' (default) sends no warning. 'ephemeral'
@@ -1928,6 +1941,7 @@ class _LLMClient(BaseModel):
                 max_rounds=max_rounds,
                 on_round_complete=on_round_complete,
                 on_text_delta=on_text_delta,
+                on_stream_event=on_stream_event,
                 on_message=on_message,
                 max_turns_warning=max_turns_warning,
                 output_schema=output_schema,
@@ -1951,6 +1965,7 @@ class _LLMClient(BaseModel):
         show_progress: bool = False,
         on_round_complete: AgentLoopCallback | None = None,
         on_text_delta: TextDeltaCallback | None = None,
+        on_stream_event: StreamEventCallback | None = None,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
@@ -1970,6 +1985,7 @@ class _LLMClient(BaseModel):
                 show_progress=show_progress,
                 on_round_complete=on_round_complete,
                 on_text_delta=on_text_delta,
+                on_stream_event=on_stream_event,
                 on_message=on_message,
                 max_turns_warning=max_turns_warning,
                 output_schema=output_schema,
@@ -1992,6 +2008,7 @@ class _LLMClient(BaseModel):
         show_progress: bool = True,
         on_round_complete: AgentLoopCallback | None = None,
         on_text_delta: TextDeltaCallback | None = None,
+        on_stream_event: StreamEventCallback | None = None,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
@@ -2029,6 +2046,7 @@ class _LLMClient(BaseModel):
         self._validate_max_turns_warning(max_turns_warning)
         if max_rounds < 1:
             raise ValueError("max_rounds must be at least 1")
+        stream_callback = resolve_stream_callback(on_text_delta, on_stream_event)
         # Convert prompts to Conversations
         conversations = prompts_to_conversations(list(prompts))
 
@@ -2053,7 +2071,7 @@ class _LLMClient(BaseModel):
                             skills=skills,
                             max_rounds=max_rounds,
                             on_round_complete=on_round_complete,
-                            on_text_delta=on_text_delta,
+                            on_text_delta=stream_callback,
                             on_message=on_message,
                             max_turns_warning=max_turns_warning,
                             output_schema=output_schema,
@@ -2108,6 +2126,7 @@ class _LLMClient(BaseModel):
         show_progress: bool = True,
         on_round_complete: AgentLoopCallback | None = None,
         on_text_delta: TextDeltaCallback | None = None,
+        on_stream_event: StreamEventCallback | None = None,
         on_message: Callable[[Message], Awaitable[None]] | None = None,
         max_turns_warning: MaxTurnsWarning = "omit",
         output_schema: type[BaseModel] | dict | None = None,
@@ -2126,6 +2145,7 @@ class _LLMClient(BaseModel):
                 show_progress=show_progress,
                 on_round_complete=on_round_complete,
                 on_text_delta=on_text_delta,
+                on_stream_event=on_stream_event,
                 on_message=on_message,
                 max_turns_warning=max_turns_warning,
                 output_schema=output_schema,
