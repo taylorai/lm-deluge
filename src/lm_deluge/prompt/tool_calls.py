@@ -38,8 +38,10 @@ def canonical_arguments(value):
     order makes their bytes depend only on their content.
     """
     if isinstance(value, dict):
-        return {key: canonical_arguments(value[key]) for key in sorted(value)}
-    if isinstance(value, list):
+        # By string form: JSON keys are strings, and a dict built in Python
+        # may mix key types, which can't be compared directly.
+        return {key: canonical_arguments(value[key]) for key in sorted(value, key=str)}
+    if isinstance(value, (list, tuple)):
         return [canonical_arguments(item) for item in value]
     return value
 
@@ -68,16 +70,15 @@ class ToolCall:
 
     # ── provider-specific emission ────────────────────────────────────────────
     # Arguments are emitted in canonical (sorted-key) order; see
-    # canonical_arguments. Exceptions: OpenAI Responses replays the original
-    # argument string when it has one, and Gemini sends args as received,
-    # since its thought signatures cover function calls.
+    # canonical_arguments. OpenAI Responses replays the original argument
+    # string when it has one.
     def oa_chat(self) -> dict:  # OpenAI Chat Completions
         return {
             "id": self.id,
             "type": "function",
             "function": {
                 "name": self.name,
-                "arguments": json.dumps(self.arguments, sort_keys=True),
+                "arguments": json.dumps(canonical_arguments(self.arguments)),
             },
         }
 
@@ -92,7 +93,8 @@ class ToolCall:
             "type": "function_call",
             "call_id": self.id,
             "name": self.name,
-            "arguments": arguments_json or json.dumps(self.arguments, sort_keys=True),
+            "arguments": arguments_json
+            or json.dumps(canonical_arguments(self.arguments)),
         }
         if item_id:
             result["id"] = item_id
@@ -107,7 +109,12 @@ class ToolCall:
         }
 
     def gemini(self) -> dict:
-        result = {"functionCall": {"name": self.name, "args": self.arguments}}
+        result = {
+            "functionCall": {
+                "name": self.name,
+                "args": canonical_arguments(self.arguments),
+            }
+        }
         signature = signature_for_provider(self.thought_signature, "gemini")
         if signature is not None:
             result["thoughtSignature"] = signature  # type: ignore
@@ -119,7 +126,7 @@ class ToolCall:
             "id": self.id,
             "function": {
                 "name": self.name,
-                "arguments": json.dumps(self.arguments, sort_keys=True),
+                "arguments": json.dumps(canonical_arguments(self.arguments)),
             },
         }
 

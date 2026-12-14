@@ -54,7 +54,7 @@ def test_rebuilt_from_a_reordering_store_serializes_the_same():
         next(p for m in c.messages for p in m.parts if isinstance(p, ToolCall))
         for c in (live, rebuilt)
     )
-    for fmt in ("oa_chat", "oa_resp", "mistral", "nova"):
+    for fmt in ("oa_chat", "oa_resp", "mistral", "nova", "gemini"):
         assert json.dumps(getattr(live_call, fmt)()) == json.dumps(
             getattr(rebuilt_call, fmt)()
         )
@@ -83,15 +83,24 @@ def test_string_arguments_are_sorted_except_a_replayed_responses_string():
     assert raw.oa_resp()["arguments"] == '{"b":1,"a":2}'
 
 
-def test_gemini_keeps_the_original_order():
-    # Gemini thought signatures cover function calls, so args go back as received.
+def test_gemini_args_are_sorted():
     call = ToolCall(id="t1", name="f", arguments={"b": 1, "a": 2})
-    assert list(call.gemini()["functionCall"]["args"]) == ["b", "a"]
+    assert list(call.gemini()["functionCall"]["args"]) == ["a", "b"]
+
+
+def test_mixed_key_types_and_tuples():
+    # Arguments built in Python can mix key types and hold tuples.
+    call = ToolCall(id="t1", name="f", arguments={1: "x", "b": ({"d": 1, "c": 2},)})
+    assert call.anthropic()["input"] == {1: "x", "b": [{"c": 2, "d": 1}]}
+    assert (
+        call.oa_chat()["function"]["arguments"] == '{"1": "x", "b": [{"c": 2, "d": 1}]}'
+    )
 
 
 if __name__ == "__main__":
     test_rebuilt_from_a_reordering_store_serializes_the_same()
     test_anthropic_input_is_sorted_and_the_call_is_unchanged()
     test_string_arguments_are_sorted_except_a_replayed_responses_string()
-    test_gemini_keeps_the_original_order()
+    test_gemini_args_are_sorted()
+    test_mixed_key_types_and_tuples()
     print("All tests passed!")

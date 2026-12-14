@@ -87,11 +87,23 @@ async def check(model: str, behavior: str) -> None:
     for r in responses:
         assert not r.is_error, r.error_message
         assert not getattr(r, "input_transformations", None), r.input_transformations
-    final = responses[-1].usage
+    first, final = responses[0].usage, responses[-1].usage
+    pre_tool_prefix = first.cache_read_tokens + first.cache_write_tokens
     turn1_prefix = final.cache_read_tokens + final.cache_write_tokens
+    # The check means something only if the cached prefix runs past a tool
+    # call whose stored order differs from the sorted order sent.
+    assert turn1_prefix > pre_tool_prefix > 0, (pre_tool_prefix, turn1_prefix)
+    stored = jsonb_reordered(turn1.to_log())
+    stored_orders = [
+        list(part["arguments"])
+        for message in stored["messages"]
+        for part in message["content"]
+        if part.get("type") == "tool_call"
+    ]
+    assert any(order != sorted(order) for order in stored_orders), stored_orders
 
     # Turn 2 from a stored log whose keys a database reordered.
-    rebuilt = Conversation.from_log(jsonb_reordered(turn1.to_log()))
+    rebuilt = Conversation.from_log(stored)
     responses.clear()
     _, response = await client.run_agent_loop(
         rebuilt.with_message(Message.user("Which is broader? One sentence.")),
@@ -157,18 +169,22 @@ async def check_upgrade_replay(model: str, behavior: str) -> None:
     finally:
         ToolCall.anthropic = sorted_anthropic
     assert not response.is_error, response.error_message
-    calls = [p for m in turn1.messages for p in m.parts if isinstance(p, ToolCall)]
-    assert calls and any(list(c.arguments) != sorted(c.arguments) for c in calls), (
-        "the model sent its arguments already sorted; the check proved nothing"
-    )
-    first_call = next(
+    # Thinking must come after a call that was sent unsorted, so it was bound
+    # to an order the replay changes.
+    unsorted_at = [
         i
         for i, m in enumerate(turn1.messages)
-        if m.role == "assistant" and m.tool_calls
-    )
+        if any(
+            isinstance(p, ToolCall) and list(p.arguments) != sorted(p.arguments)
+            for p in m.parts
+        )
+    ]
+    assert unsorted_at, "the model sent its arguments already sorted; inconclusive"
     assert any(
-        p.type == "thinking" for m in turn1.messages[first_call + 1 :] for p in m.parts
-    ), "no thinking after the first call; the check proved nothing"
+        p.type == "thinking"
+        for m in turn1.messages[unsorted_at[0] + 1 :]
+        for p in m.parts
+    ), "no thinking after an unsorted call; inconclusive"
 
     responses.clear()
     _, response = await client.run_agent_loop(
