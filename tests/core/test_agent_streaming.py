@@ -227,11 +227,16 @@ async def test_assembly():
         assert parsed.finish_reason == "tool_use"
         # The context's callback sees every kind (on_text_delta filters).
         assert callbacks == [
-            TextDeltaEvent("thinking", 2, ctx.model_name, "think"),
-            TextDeltaEvent("text", 2, ctx.model_name, "Hello "),
-            TextDeltaEvent("text", 2, ctx.model_name, "world"),
+            TextDeltaEvent("thinking", 2, ctx.model_name, "think", task_id=1),
+            TextDeltaEvent("text", 2, ctx.model_name, "Hello ", task_id=1),
+            TextDeltaEvent("text", 2, ctx.model_name, "world", task_id=1),
             TextDeltaEvent(
-                "tool_call", 2, ctx.model_name, tool_name="add", tool_call_id="call1"
+                "tool_call",
+                2,
+                ctx.model_name,
+                tool_name="add",
+                tool_call_id="call1",
+                task_id=1,
             ),
         ]
     error = await read_anthropic_stream(

@@ -565,11 +565,13 @@ def parse_openai_responses_data(
                     "Warning: OpenAI reasoning item missing id; round-tripping may break."
                 )
             summary_list = item.get("summary", [])
-            summary_text = ""
-            if isinstance(summary_list, list) and summary_list:
-                first_summary = summary_list[0]
-                if isinstance(first_summary, dict):
-                    summary_text = first_summary.get("text", "")
+            # A summary can have several parts; keep them all, as the stream
+            # delivers them.
+            summary_text = "\n\n".join(
+                summary.get("text", "")
+                for summary in (summary_list if isinstance(summary_list, list) else [])
+                if isinstance(summary, dict) and summary.get("text")
+            )
             if summary_text:
                 thinking = summary_text
             parts.append(

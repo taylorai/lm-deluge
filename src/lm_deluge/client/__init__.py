@@ -1010,7 +1010,12 @@ class _LLMClient(BaseModel):
         response = await request.execute_once()
         if response.is_error and context.on_text_delta is not None:
             await context.on_text_delta(
-                TextDeltaEvent("reset", context.stream_round, context.model_name)
+                TextDeltaEvent(
+                    "reset",
+                    context.stream_round,
+                    context.model_name,
+                    task_id=context.task_id,
+                )
             )
 
         # Handle successful response

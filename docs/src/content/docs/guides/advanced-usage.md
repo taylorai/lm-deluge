@@ -64,6 +64,9 @@ same events plus two more kinds:
   are set (`tool_call_id` is empty for Gemini, whose ids are assigned after the
   stream); the arguments arrive with the completed round.
 
+Every event also carries `task_id`, the agent loop's task id, which tells apart
+the loops of a `process_agent_loops_async` batch that share one callback.
+
 A reset discards everything the round streamed, thinking included. You can pass
 `on_text_delta` and `on_stream_event` together: `on_text_delta` still gets only
 `text` and `reset`, and `on_stream_event` gets every kind, so skip `text` there

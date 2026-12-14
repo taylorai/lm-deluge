@@ -37,7 +37,8 @@ class TextDeltaEvent:
     ``on_stream_event`` receives every kind; ``on_text_delta`` receives only
     ``text`` and ``reset``. Both can be passed.
     Round numbers are zero-based, matching on_round_complete. Model is the
-    lm-deluge registry name of the attempt producing the event.
+    lm-deluge registry name of the attempt producing the event. ``task_id`` is
+    the agent loop's task id, the same for every round and retry of one loop.
     """
 
     kind: Literal["text", "reset", "thinking", "tool_call"]
@@ -46,6 +47,9 @@ class TextDeltaEvent:
     text: str = ""
     tool_name: str = ""
     tool_call_id: str = ""
+    # The request's task id: tells apart the loops of one batch
+    # (process_agent_loops_async), which share a callback.
+    task_id: int | None = None
 
 
 StreamEvent = TextDeltaEvent
@@ -117,6 +121,7 @@ async def emit_deltas(context: "RequestContext", deltas: list[StreamDelta]) -> N
                 context.model_name,
                 tool_name=name,
                 tool_call_id=call_id,
+                task_id=context.task_id,
             )
         else:
             assert isinstance(value, str)
@@ -127,6 +132,7 @@ async def emit_deltas(context: "RequestContext", deltas: list[StreamDelta]) -> N
                 context.stream_round,
                 context.model_name,
                 value,
+                task_id=context.task_id,
             )
         await emit_text_delta(context, event)
 
@@ -394,6 +400,25 @@ class OpenAIChatStreamAssembler:
         self.tools: dict[int, dict[int, dict]] = {}
         self.stopped = False
         self.thinking = _ThinkingJoiner()
+        self.announced: set[int] = set()
+
+    def _announce(self, upto: int | None = None) -> list[StreamDelta]:
+        """Announce choice 0's tool calls through position ``upto`` (all if None).
+
+        A name can arrive in fragments, so a call is announced once its
+        arguments start (its name is complete then), or when the choice ends.
+        """
+        deltas: list[StreamDelta] = []
+        for position in sorted(self.tools.get(0, {})):
+            if upto is not None and position > upto:
+                break
+            call = self.tools[0][position]
+            name = call.get("function", {}).get("name")
+            if position in self.announced or not name:
+                continue
+            self.announced.add(position)
+            deltas.append(("tool_call", (str(name), str(call.get("id") or ""))))
+        return deltas
 
     def feed(self, event: dict) -> list[StreamDelta]:
         self.data.update(
@@ -416,7 +441,6 @@ class OpenAIChatStreamAssembler:
                     calls = self.tools.setdefault(index, {})
                     for delta_call in value or []:
                         call = calls.setdefault(delta_call["index"], {})
-                        had_name = bool(call.get("function", {}).get("name"))
                         for field, fragment in delta_call.items():
                             if field == "function":
                                 function = call.setdefault("function", {})
@@ -424,11 +448,8 @@ class OpenAIChatStreamAssembler:
                                     function[name] = function.get(name, "") + text
                             elif field != "index" and fragment is not None:
                                 call[field] = fragment
-                        name = call.get("function", {}).get("name")
-                        if index == 0 and name and not had_name:
-                            deltas.append(
-                                ("tool_call", (str(name), str(call.get("id") or "")))
-                            )
+                        if index == 0 and call.get("function", {}).get("arguments"):
+                            deltas.extend(self._announce(delta_call["index"]))
                 elif isinstance(value, str) and key != "role":
                     message[key] = (message.get(key) or "") + value
                 elif value is not None or key not in message:
@@ -445,6 +466,8 @@ class OpenAIChatStreamAssembler:
                         deltas.append(thinking)
             if delta_choice.get("finish_reason") is not None:
                 choice["finish_reason"] = delta_choice["finish_reason"]
+                if index == 0:
+                    deltas.extend(self._announce())
             if delta_choice.get("logprobs"):
                 logprobs = choice.setdefault("logprobs", {})
                 for key, value in delta_choice["logprobs"].items():
@@ -469,6 +492,20 @@ class OpenAIChatStreamAssembler:
         return self.data
 
 
+def _responses_tool_call(item: dict) -> tuple[str, str] | None:
+    """The (name, id) the Responses parser gives a tool-call output item."""
+    kind = item.get("type")
+    if kind == "function_call":
+        return str(item.get("name", "")), str(item.get("call_id", ""))
+    if kind == "mcp_call":
+        return str(item.get("name", "")), str(item.get("id", ""))
+    if kind == "computer_call":
+        return "computer_call", str(item.get("call_id", ""))
+    if kind in {"web_search_call", "file_search_call", "image_generation_call"}:
+        return str(kind), str(item.get("id", ""))
+    return None
+
+
 class OpenAIResponsesStreamAssembler:
     """Use the authoritative terminal response, retaining all reasoning payloads."""
 
@@ -487,14 +524,8 @@ class OpenAIResponsesStreamAssembler:
             thinking = self.thinking.text(part, event.get("delta", ""))
             return [thinking] if thinking else []
         elif kind == "response.output_item.added":
-            item = event.get("item") or {}
-            if item.get("type") in {"function_call", "custom_tool_call"}:
-                return [
-                    (
-                        "tool_call",
-                        (str(item.get("name", "")), str(item.get("call_id", ""))),
-                    )
-                ]
+            call = _responses_tool_call(event.get("item") or {})
+            return [("tool_call", call)] if call else []
         return []
 
     def finish(self) -> dict:
@@ -540,13 +571,8 @@ class GeminiStreamAssembler:
             )
             parts = content["parts"]
             for part in chunk["content"].get("parts", []):
-                if index == 0 and "text" in part:
-                    if part.get("thought"):
-                        thinking = self.thinking.text(None, part["text"])
-                        if thinking:
-                            deltas.append(thinking)
-                    else:
-                        deltas.append(("text", part["text"]))
+                if index == 0 and "text" in part and not part.get("thought"):
+                    deltas.append(("text", part["text"]))
                 if index == 0 and isinstance(part.get("functionCall"), dict):
                     call = part["functionCall"]
                     deltas.append(
@@ -575,6 +601,12 @@ class GeminiStreamAssembler:
                     parts[-1].update(part)
                 else:
                     parts.append(copy.deepcopy(part))
+                if index == 0 and part.get("thought") and part.get("text"):
+                    # Merged or appended, the text is now in parts[-1]: a
+                    # continuation shares its block, a new thought part doesn't.
+                    thinking = self.thinking.text(len(parts) - 1, part["text"])
+                    if thinking:
+                        deltas.append(thinking)
         return deltas
 
     def finish(self) -> dict:

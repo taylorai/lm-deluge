@@ -148,8 +148,9 @@ async def happy_path():
     assert result.completion == "Hello world"
     assert result.raw_response == events()[-1]["response"]
     assert seen == [
-        TextDeltaEvent("text", 2, "gpt-4.1-mini", "Hello "),
-        TextDeltaEvent("text", 2, "gpt-4.1-mini", "world"),
+        # task_id is the request context's.
+        TextDeltaEvent("text", 2, "gpt-4.1-mini", "Hello ", task_id=1),
+        TextDeltaEvent("text", 2, "gpt-4.1-mini", "world", task_id=1),
     ]
     assert session.posts[0]["json"]["background"]
     assert session.posts[0]["json"]["stream"]
