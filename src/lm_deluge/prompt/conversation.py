@@ -71,6 +71,9 @@ class Conversation:
                 continue
             parts = [p.text for p in message.parts if isinstance(p, Text)]
             cache = (message.extra or {}).get("cache")
+            if cache not in ("5m", "1h"):
+                # Only the lifetimes Claude accepts (extra can come from a log).
+                cache = None
             for index, text in enumerate(parts):
                 texts.append((text, cache if index == len(parts) - 1 else None))
         return texts

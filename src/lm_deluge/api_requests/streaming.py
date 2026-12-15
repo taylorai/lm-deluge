@@ -179,6 +179,54 @@ def apply_cache_ttl(body: dict, ttl: str | None) -> None:
                 update(block)
 
 
+MAX_CACHE_BREAKPOINTS = 4
+
+
+def check_cache_breakpoints(body: dict) -> None:
+    """Reject a Claude request whose cache breakpoints Claude would refuse.
+
+    Claude allows four breakpoints and needs every 1-hour one before any
+    5-minute one, in prompt order: tools, system, messages, then the automatic
+    breakpoint (top-level ``cache_control``), which goes on the last block.
+    Combining a ``cache`` pattern, system ``cache`` markers and ``cache_ttl``
+    can break either rule; the provider's 400 would only send the request on
+    to fallback models, so this fails first and says why.
+    """
+    lifetimes: list[str] = []
+
+    def collect(block):
+        control = block.get("cache_control") if isinstance(block, dict) else None
+        if isinstance(control, dict):
+            lifetimes.append(control.get("ttl", "5m"))
+
+    for tool in body.get("tools") or []:
+        collect(tool)
+    system = body.get("system")
+    if isinstance(system, list):
+        for block in system:
+            collect(block)
+    for message in body.get("messages") or []:
+        content = message.get("content")
+        if isinstance(content, list):
+            for block in content:
+                collect(block)
+    collect(body)
+    if len(lifetimes) > MAX_CACHE_BREAKPOINTS:
+        raise ValueError(
+            f"This request has {len(lifetimes)} prompt-cache breakpoints; Claude "
+            f"allows {MAX_CACHE_BREAKPOINTS}. Use fewer system cache markers or a "
+            "cache pattern that marks fewer messages."
+        )
+    first_short = lifetimes.index("5m") if "5m" in lifetimes else len(lifetimes)
+    if "1h" in lifetimes[first_short:]:
+        raise ValueError(
+            "A 1-hour prompt-cache breakpoint comes after a 5-minute one, which "
+            f"Claude rejects (breakpoints in prompt order: {', '.join(lifetimes)}). "
+            "Give earlier breakpoints the longer lifetime: e.g. mark the fixed "
+            "system message cache='1h' and leave cache_ttl unset."
+        )
+
+
 class EventStreamDecoder:
     """Decode AWS frames across arbitrary network chunk boundaries, checking CRCs."""
 

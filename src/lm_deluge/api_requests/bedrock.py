@@ -45,6 +45,7 @@ from .openai import (
 from .streaming import (
     TextDeltaCallbackError,
     apply_cache_ttl,
+    check_cache_breakpoints,
     read_anthropic_stream,
     read_provider_stream,
 )
@@ -229,6 +230,7 @@ async def _build_anthropic_bedrock_request(
     _validate_anthropic_request_config(model, context, request_json)
 
     apply_cache_ttl(request_json, context.cache_ttl)
+    check_cache_breakpoints(request_json)
     return request_json, base_headers, auth, url, region
 
 
@@ -506,6 +508,9 @@ class BedrockRequest(APIRequestBase):
                         summarized_thinking=_is_claude_47(self.model),
                     )
                     usage = Usage.from_anthropic_usage(data["usage"])
+                    # TODO: this fallback (for usage without a 5m/1h breakdown) goes by the
+                    # client cache_ttl alone, so it misprices requests whose system cache
+                    # markers set their own lifetime. Both Claude APIs send the breakdown.
                     if (
                         self.context.cache_ttl == "1h"
                         and "cache_creation" not in data["usage"]

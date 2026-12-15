@@ -1,6 +1,7 @@
 """System messages: all of them are sent, and each can carry its own cache breakpoint."""
 
 import asyncio
+import json
 import os
 
 from lm_deluge import Conversation
@@ -143,6 +144,72 @@ def test_the_cache_marker_survives_a_log_round_trip():
     ]
 
 
+def _body(model_name, prompt, cache=None, cache_ttl=None):
+    model = APIModel.from_registry(model_name)
+    body, _ = _build_anthropic_request(
+        model, context(model_name, prompt, cache, cache_ttl)
+    )
+    return body
+
+
+async def _rejects(prompt, cache=None, cache_ttl=None, says=""):
+    async def bedrock():
+        await _build_anthropic_bedrock_request(
+            APIModel.from_registry("claude-5.5-opus-bedrock-global"),
+            context("claude-5.5-opus-bedrock-global", prompt, cache, cache_ttl),
+        )
+
+    async def anthropic():
+        _body("claude-opus-5.5", prompt, cache, cache_ttl)
+
+    for build in (anthropic, bedrock):
+        try:
+            await build()
+        except ValueError as exc:
+            assert says in str(exc), exc
+        else:
+            raise AssertionError(f"{build.__name__} should have refused the request")
+
+
+def long_conversation(**system_cache):
+    # Two marked system messages and four user turns.
+    conversation = (
+        Conversation().system(BASE, **system_cache).system(VARIABLE, **system_cache)
+    )
+    for turn in range(4):
+        conversation.user(f"question {turn}")
+        conversation.ai(f"answer {turn}")
+    return conversation.user("last question")
+
+
+async def test_four_breakpoints_pass_and_a_fifth_is_refused():
+    # Claude allows four: two system markers plus the last two user messages.
+    body = _body(
+        "claude-opus-5.5", long_conversation(cache="1h"), "last_2_user_messages"
+    )
+    assert len(json.dumps(body).split('"cache_control"')) - 1 == 4
+    await _rejects(
+        long_conversation(cache="1h"), "last_3_user_messages", says="5 prompt-cache"
+    )
+
+
+async def test_a_1h_breakpoint_after_a_5m_one_is_refused():
+    # A 5-minute system marker, then message breakpoints made 1-hour by the
+    # client TTL: Claude requires the longer lifetime first.
+    prompt = Conversation().system(BASE, cache="5m").system(VARIABLE).user("hi")
+    await _rejects(prompt, "last_user_message", "1h", says="1-hour")
+    # The intended setup passes: 1-hour system, 5-minute conversation.
+    _body("claude-opus-5.5", split_prompt(), "last_2_user_messages")
+
+
+def test_an_unknown_marker_value_is_ignored():
+    # extra can come from a stored log; only Claude's lifetimes count.
+    message = Message.system(BASE)
+    message.extra = {"cache": "forever"}
+    system, _ = Conversation([message]).user("hi").to_anthropic()
+    assert system == BASE
+
+
 async def main():
     test_one_plain_system_prompt_is_still_a_string()
     test_a_second_system_message_is_sent_not_dropped()
@@ -152,6 +219,9 @@ async def main():
     await test_request_bodies_keep_the_system_lifetime_over_the_client_ttl()
     test_single_system_field_providers_get_every_system_message()
     test_the_cache_marker_survives_a_log_round_trip()
+    await test_four_breakpoints_pass_and_a_fifth_is_refused()
+    await test_a_1h_breakpoint_after_a_5m_one_is_refused()
+    test_an_unknown_marker_value_is_ignored()
     print("System message cache tests passed")
 
 
