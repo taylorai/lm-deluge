@@ -587,8 +587,12 @@ class Message:
         return res
 
     @classmethod
-    def system(cls, text: str | None = None) -> "Message":
-        res = cls("system", [])
+    def system(
+        cls, text: str | None = None, *, cache: Literal["5m", "1h"] | None = None
+    ) -> "Message":
+        """A system message. ``cache`` places a prompt-cache breakpoint after it
+        (Claude on the Anthropic API and Bedrock), with that lifetime."""
+        res = cls("system", [], extra={"cache": cache} if cache else None)
         if text is not None:
             res.with_text(text)
         return res

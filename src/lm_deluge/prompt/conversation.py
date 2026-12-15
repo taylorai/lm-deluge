@@ -47,10 +47,38 @@ class Conversation:
     container_id: str | None = None
 
     # ── convenience shorthands ------------------------------------------------
-    def system(self, text: str) -> "Conversation":
-        """Add a system message and return self for chaining."""
-        self.messages.append(Message.system(text))
+    def system(
+        self, text: str, *, cache: Literal["5m", "1h"] | None = None
+    ) -> "Conversation":
+        """Add a system message and return self for chaining.
+
+        Several system messages are sent in order. ``cache`` places a
+        prompt-cache breakpoint after this one (Claude on the Anthropic API and
+        Bedrock) with that lifetime, so a fixed system prompt can be cached
+        apart from a system message that varies after it. The breakpoint
+        counts toward Claude's four, and a 1-hour breakpoint must come before
+        any 5-minute ones.
+        """
+        self.messages.append(Message.system(text, cache=cache))
         return self
+
+    def _system_texts(self) -> list[tuple[str, str | None]]:
+        """Each system message's text parts in order, with the message's cache
+        lifetime on its last part."""
+        texts: list[tuple[str, str | None]] = []
+        for message in self.messages:
+            if message.role != "system":
+                continue
+            parts = [p.text for p in message.parts if isinstance(p, Text)]
+            cache = (message.extra or {}).get("cache")
+            for index, text in enumerate(parts):
+                texts.append((text, cache if index == len(parts) - 1 else None))
+        return texts
+
+    def _system_text(self) -> str | None:
+        """All system text in one string, for providers with a single system field."""
+        texts = [text for text, _ in self._system_texts()]
+        return "\n\n".join(texts) if texts else None
 
     def user(
         self,
@@ -835,16 +863,31 @@ class Conversation:
         return {"input": input_items}
 
     def to_anthropic(
-        self, cache_pattern: CachePattern | None = None
+        self,
+        cache_pattern: CachePattern | None = None,
+        *,
+        system_breakpoints: bool = True,
     ) -> tuple[str | list[dict] | None, list[dict]]:
-        system_msg = next(
-            (
-                m.parts[0].text
-                for m in self.messages
-                if m.role == "system" and isinstance(m.parts[0], Text)
-            ),
-            None,
-        )
+        """Messages in Anthropic format. ``system_breakpoints=False`` (for
+        Anthropic-compatible providers other than Claude) ignores system
+        messages' cache markers."""
+        texts = self._system_texts()
+        system_msg: str | list[dict] | None
+        marked = system_breakpoints and any(cache for _, cache in texts)
+        if not texts:
+            system_msg = None
+        elif not marked:
+            # System messages without breakpoints go as one string, as a single
+            # system prompt always has: some Anthropic-compatible providers
+            # read separate system blocks unreliably.
+            system_msg = "\n\n".join(text for text, _ in texts)
+        else:
+            system_msg = []
+            for text, cache in texts:
+                block: dict = {"type": "text", "text": text}
+                if cache:
+                    block["cache_control"] = {"type": "ephemeral", "ttl": cache}
+                system_msg.append(block)
         other = []
         for m in self.messages:
             if m.role == "system":
@@ -872,16 +915,19 @@ class Conversation:
     ) -> tuple[str | list[dict] | None, list[dict]]:
         """Apply cache control to system message and/or messages based on the pattern."""
 
-        if cache_pattern == "system_and_tools" and system_msg is not None:
+        if cache_pattern == "system_and_tools" and system_msg:
             # Convert system message to structured format with cache control
             # This caches tools+system prefix (since system comes after tools)
-            system_msg = [
-                {
-                    "type": "text",
-                    "text": system_msg,
-                    "cache_control": {"type": "ephemeral"},
-                }
-            ]
+            if isinstance(system_msg, str):
+                system_msg = [
+                    {
+                        "type": "text",
+                        "text": system_msg,
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ]
+            else:
+                system_msg[-1].setdefault("cache_control", {"type": "ephemeral"})
 
         if cache_pattern == "last_user_message":
             # Cache the last user message
@@ -937,14 +983,7 @@ class Conversation:
             content[-1]["cache_control"] = {"type": "ephemeral"}
 
     def to_gemini(self) -> tuple[str | None, list[dict]]:
-        system_msg = next(
-            (
-                m.parts[0].text
-                for m in self.messages
-                if m.role == "system" and isinstance(m.parts[0], Text)
-            ),
-            None,
-        )
+        system_msg = self._system_text()
         call_names = {}
         other = []
         for message in self.messages:
@@ -970,11 +1009,7 @@ class Conversation:
         self, cache_pattern: CachePattern | None = None
     ) -> tuple[list[dict] | None, list[dict]]:
         # Extract system message as list of text blocks
-        system_list = None
-        for m in self.messages:
-            if m.role == "system" and isinstance(m.parts[0], Text):
-                system_list = [{"text": m.parts[0].text}]
-                break
+        system_list = [{"text": text} for text, _ in self._system_texts()] or None
 
         # Convert other messages
         other = [m.nova() for m in self.messages if m.role != "system"]

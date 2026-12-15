@@ -155,13 +155,15 @@ class _ThinkingJoiner:
 
 
 def apply_cache_ttl(body: dict, ttl: str | None) -> None:
-    """Apply the client TTL to Anthropic cache breakpoints in a request body."""
+    """Apply the client TTL to Anthropic cache breakpoints that don't set one
+    (a system message's own ``cache`` lifetime wins)."""
     if ttl is None:
         return
 
     def update(block):
-        if isinstance(block, dict) and isinstance(block.get("cache_control"), dict):
-            block["cache_control"] = {**block["cache_control"], "ttl": ttl}
+        control = block.get("cache_control") if isinstance(block, dict) else None
+        if isinstance(control, dict) and "ttl" not in control:
+            block["cache_control"] = {**control, "ttl": ttl}
 
     update(body)
     for tool in body.get("tools", []):

@@ -538,7 +538,11 @@ def _build_anthropic_request(
     tools = context.tools
     sampling_params = context.sampling_params
     _validate_always_on_thinking_context(model, context)
-    system_message, messages = prompt.to_anthropic(cache_pattern=cache_pattern)
+    # System cache markers are for Claude itself, not compatible providers.
+    system_message, messages = prompt.to_anthropic(
+        cache_pattern=cache_pattern,
+        system_breakpoints=model.provider == "anthropic",
+    )
     # if not system_message:
     #     print("WARNING: system_message is None")
     base_headers = {

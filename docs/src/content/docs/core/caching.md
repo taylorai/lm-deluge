@@ -86,6 +86,30 @@ Available cache patterns for Anthropic:
 - `"last_2_user_messages"`: Cache the last 2 user messages
 - `"last_3_user_messages"`: Cache the last 3 user messages
 
+### Caching a fixed system prompt across conversations
+
+When most of a system prompt never changes but a small part does (today's
+date, the user's location), split it into two system messages and give the
+fixed one its own breakpoint with `cache=`:
+
+```python
+conversation = (
+    Conversation()
+    .system(FIXED_INSTRUCTIONS, cache="1h")
+    .system(f"Current date: {today}.")
+    .user(question)
+)
+await client.run_agent_loop(conversation, cache="last_2_user_messages")
+```
+
+Every request, from any conversation, reads the fixed block from the cache, and
+each read restarts its hour. The conversation's own breakpoints (from the
+`cache` pattern) stay 5-minute ones after it: Claude requires 1-hour
+breakpoints to come before 5-minute ones, and allows four in all. A client-wide
+`cache_ttl` fills only breakpoints without a lifetime of their own. This
+applies to Claude on the Anthropic API and Bedrock; other providers get the
+system messages without breakpoints.
+
 ### When to Use Provider Caching
 
 Provider-side caching is best for:
