@@ -49,6 +49,8 @@ dev = [
 
 [tool.uv]
 exclude-newer = "3 days"
+# markdownify-rs is our own package; take new releases immediately.
+exclude-newer-package = { markdownify-rs = false }
 constraint-dependencies = ["h2>=4.4.1"]
 
 [tool.ty.rules]

@@ -12,6 +12,9 @@ resolution-markers = [
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P3D"
 
+[options.exclude-newer-package]
+markdownify-rs = false
+
 [manifest]
 constraints = [{ name = "h2", specifier = ">=4.4.1" }]
 
@@ -1277,12 +1280,12 @@ wheels = [
 
 [[package]]
 name = "markdownify-rs"
-version = "0.2.0"
+version = "0.2.2"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/98/02/26d0940d539b33521dc43741d3bcf39c8be123cd59eb21b8071f87f8858f/markdownify_rs-0.2.0-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl", hash = "sha256:420809970a1ead47a4406300283cd3ddbeedcf0fad38962299b2632f48033d4d", size = 3647115, upload-time = "2026-10-08T18:59:40.182Z" },
-    { url = "https://files.pythonhosted.org/packages/29/0d/7def54740b4b0d9b311f6f42be2e7699f5c492b07decbd680364b9f36aa0/markdownify_rs-0.2.0-cp38-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:53839d1ae172801aef56f39acde6695ba6edb7255d29aa880220a42aec41b077", size = 1931701, upload-time = "2026-10-08T18:59:42.092Z" },
-    { url = "https://files.pythonhosted.org/packages/06/42/2923f91fc322a3a708f5021a6e13f35c573f515a8d6f19ec9439727b9d51/markdownify_rs-0.2.0-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:29386adb71b1f28f703e034d286e986cc8b398986d8ec2305cd171aba2adb3d8", size = 2028285, upload-time = "2026-10-08T18:59:43.274Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/fd/bc34398511db101396264d9b375fc51f7b41377dd07864c72c2e4d6e6014/markdownify_rs-0.2.2-cp39-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl", hash = "sha256:5a02ca7311f34c130d2f51215ba30768be649e321bb2790470dd5c73fc99b60d", size = 3758384, upload-time = "2026-12-16T01:03:26.653Z" },
+    { url = "https://files.pythonhosted.org/packages/55/a1/e6d2175146972a7117c628800174b68c25e5d6d3069a18f02def684fcc6d/markdownify_rs-0.2.2-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:aaea8d24a8972388bd67a051a8e42b5470e763ccb9f7fdf1483effb1cd9241f3", size = 1986899, upload-time = "2026-12-16T01:03:28.344Z" },
+    { url = "https://files.pythonhosted.org/packages/98/b0/c843f7bfdcf017513459b8b2033b453ee95fc107509b898d6a2b0d715269/markdownify_rs-0.2.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:5913ee50d07cdfffd6ef760af3e59eb55f025b00f49123c5d939dfaced4ee1d7", size = 2072053, upload-time = "2026-12-16T01:03:30.138Z" },
 ]
 
 [[package]]
